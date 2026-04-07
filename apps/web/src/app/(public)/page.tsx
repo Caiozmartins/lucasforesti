@@ -4,7 +4,7 @@ import Image from "next/image";
 import type { PointerEvent } from "react";
 
 import { Footer } from "@/components/layout/Footer";
-import { HeroCursorReveal } from "@/components/feature/HeroCursorReveal";
+import { HelmetZoomSection } from "@/components/feature/HelmetZoomSection";
 import { PartnersShowcase } from "@/components/feature/PartnersShowcase";
 import { SeasonSchedule } from "@/components/feature/SeasonSchedule";
 import { StoryChapters } from "@/components/feature/StoryChapters";
@@ -44,7 +44,7 @@ export default function HomePage() {
   return (
     <>
       <main className="page-shell">
-        <HeroCursorReveal />
+        <HelmetZoomSection />
 
         <section className="manifesto-grid section-shell" id="manifesto">
           <ScrollReveal animation="fade-up">

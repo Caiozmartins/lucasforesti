@@ -960,6 +960,79 @@ img {
   pointer-events: none;
 }
 
+/* Creature Cursor */
+.creature-wrapper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.creature {
+  font-size: 0.2vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 150em;
+  height: 150em;
+  flex-wrap: wrap;
+}
+
+.creature div {
+  transform-style: preserve-3d;
+  position: relative;
+  width: 4em;
+  height: 4em;
+  margin: 3em;
+  border-radius: 2em;
+  will-change: transform;
+  mix-blend-mode: screen;
+  background: rgba(200, 220, 240, 0.1);
+  backdrop-filter: blur(1px);
+}
+
+/* Helmet Zoom Scroll Transition */
+.helmet-zoom-scroll {
+  height: 400vh;
+  position: relative;
+}
+
+.helmet-zoom-sticky {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  width: 100%;
+  overflow: hidden;
+  background: #cad5de;
+}
+
+.helmet-zoom-hero {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  will-change: transform, opacity;
+}
+
+.helmet-zoom-video-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  transform: scale(1.2);
+  will-change: transform, opacity;
+}
+
+.helmet-zoom-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 /* Hero Cursor Reveal */
 .hero-cursor-reveal {
   position: relative;
@@ -1021,7 +1094,7 @@ img {
   width: 100vw;
   height: 100vh;
   flex: 0 0 auto;
-  transform: translateY(14vh) scale(0.85);
+  transform: translateY(10vh) scale(0.95);
   opacity: 0;
   transition:
     opacity 1.2s var(--ease-default),
@@ -1210,6 +1283,18 @@ img {
 
   .hero-helmet-canvas,
   .liquid-blob-cursor {
+    display: none;
+  }
+
+  .helmet-zoom-scroll {
+    height: auto;
+  }
+
+  .helmet-zoom-sticky {
+    position: relative;
+  }
+
+  .helmet-zoom-video-wrap {
     display: none;
   }
 
