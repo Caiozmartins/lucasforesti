@@ -1369,6 +1369,56 @@ img {
   opacity: 1;
 }
 
+/* Botão mobile-only: "TAP TO LOCK" — entra no modo reveal por toque. */
+.hero-tap-lock {
+  position: absolute;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  right: max(1.25rem, env(safe-area-inset-right));
+  z-index: 30;
+  display: none;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hero-tap-lock__label {
+  color: #121212;
+  font-family: "Arial Narrow", "Segoe UI", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hero-tap-lock__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.875rem;
+  background: #d7ff4f;
+  color: #121212;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+}
+
+.hero-tap-lock__icon svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+@media (max-width: 1024px) {
+  .hero-tap-lock {
+    display: flex;
+  }
+}
+
 /* Canvas WebGL: capacete revelado pelo BlobTrail */
 .hero-helmet-canvas {
   position: absolute;
