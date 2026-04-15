@@ -190,9 +190,20 @@ import { computeHelmetPlacement, isMobileLayout } from "@/utils/helmetPlacement"
 const REVEAL_RADIUS_BASE = 120;
 const REF_W = 1440;
 
-export function HeroBackground() {
+type Props = {
+  mobileRevealActive?: boolean;
+  onRevealed?: () => void;
+};
+
+export function HeroBackground({ mobileRevealActive = false, onRevealed }: Props = {}) {
   const bgCanvasRef = useRef<HTMLCanvasElement>(null);
   const helmetCanvasRef = useRef<HTMLCanvasElement>(null);
+  /* Props espelhadas em refs para que o useEffect principal (que roda uma
+   * unica vez) leia sempre o valor mais recente sem remontar o canvas. */
+  const mobileRevealRef = useRef(mobileRevealActive);
+  const onRevealedRef = useRef(onRevealed);
+  useEffect(() => { mobileRevealRef.current = mobileRevealActive; }, [mobileRevealActive]);
+  useEffect(() => { onRevealedRef.current = onRevealed; }, [onRevealed]);
 
   useEffect(() => {
     const bgCanvas = bgCanvasRef.current;
@@ -256,7 +267,7 @@ export function HeroBackground() {
     const bgQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgMaterial);
     bgScene.add(bgQuad);
 
-    /* ======== RENDERER 2: Capacete (z-index 2) — desktop only ======== */
+    /* ======== RENDERER 2: Capacete (z-index 2) — desktop + mobile reveal ======== */
     let hRenderer: THREE.WebGLRenderer | null = null;
     let hScene: THREE.Scene | null = null;
     let hCamera: THREE.OrthographicCamera | null = null;
@@ -264,49 +275,47 @@ export function HeroBackground() {
     let helmetQuad: THREE.Mesh | null = null;
     let helmetImgAspect = 1;
 
-    if (!isMobileViewport) {
-      hRenderer = new THREE.WebGLRenderer({ canvas: helmetCanvas, alpha: true, antialias: false });
-      hRenderer.setPixelRatio(Math.min(window.devicePixelRatio, PIXEL_RATIO_CAP));
-      hRenderer.setSize(initW, initH, false);
+    hRenderer = new THREE.WebGLRenderer({ canvas: helmetCanvas, alpha: true, antialias: false });
+    hRenderer.setPixelRatio(Math.min(window.devicePixelRatio, PIXEL_RATIO_CAP));
+    hRenderer.setSize(initW, initH, false);
 
-      hScene = new THREE.Scene();
-      hCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    hScene = new THREE.Scene();
+    hCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-      const loader = new THREE.TextureLoader();
-      loader.load("/images/1.png", (helmetTexture) => {
-        helmetTexture.minFilter = THREE.LinearFilter;
-        helmetTexture.magFilter = THREE.LinearFilter;
-        helmetTexture.colorSpace = THREE.SRGBColorSpace;
+    const loader = new THREE.TextureLoader();
+    loader.load("/images/1.png", (helmetTexture) => {
+      helmetTexture.minFilter = THREE.LinearFilter;
+      helmetTexture.magFilter = THREE.LinearFilter;
+      helmetTexture.colorSpace = THREE.SRGBColorSpace;
 
-        const img = helmetTexture.image as HTMLImageElement;
-        helmetImgAspect = img.naturalHeight / img.naturalWidth;
-        const { w, h } = getSize();
-        const hp = computeHelmetPlacement(w, h);
+      const img = helmetTexture.image as HTMLImageElement;
+      helmetImgAspect = img.naturalHeight / img.naturalWidth;
+      const { w, h } = getSize();
+      const hp = computeHelmetPlacement(w, h);
 
-        helmetMaterial = new THREE.ShaderMaterial({
-          vertexShader: HELMET_VS,
-          fragmentShader: HELMET_FS,
-          uniforms: {
-            u_helmet: { value: helmetTexture },
-            u_mask: { value: helmetMaskTexture },
-            u_resolution: { value: new THREE.Vector2(w * hRenderer!.getPixelRatio(), h * hRenderer!.getPixelRatio()) },
-            u_helmetTopLeft: { value: new THREE.Vector2(hp.x * hRenderer!.getPixelRatio(), hp.y * hRenderer!.getPixelRatio()) },
-            u_helmetSize: { value: new THREE.Vector2(hp.size * hRenderer!.getPixelRatio(), hp.size * helmetImgAspect * hRenderer!.getPixelRatio()) },
-          },
-          transparent: true, depthWrite: false, depthTest: false,
-        });
-
-        helmetQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), helmetMaterial);
-        hScene!.add(helmetQuad);
+      helmetMaterial = new THREE.ShaderMaterial({
+        vertexShader: HELMET_VS,
+        fragmentShader: HELMET_FS,
+        uniforms: {
+          u_helmet: { value: helmetTexture },
+          u_mask: { value: helmetMaskTexture },
+          u_resolution: { value: new THREE.Vector2(w * hRenderer!.getPixelRatio(), h * hRenderer!.getPixelRatio()) },
+          u_helmetTopLeft: { value: new THREE.Vector2(hp.x * hRenderer!.getPixelRatio(), hp.y * hRenderer!.getPixelRatio()) },
+          u_helmetSize: { value: new THREE.Vector2(hp.size * hRenderer!.getPixelRatio(), hp.size * helmetImgAspect * hRenderer!.getPixelRatio()) },
+        },
+        transparent: true, depthWrite: false, depthTest: false,
       });
-    }
 
-    /* ---- mouse tracking (desktop only) ---- */
+      helmetQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), helmetMaterial);
+      hScene!.add(helmetQuad);
+    });
+
+    /* ---- input tracking (desktop mouse + mobile touch) ---- */
     const smoothMouse = { x: -9999, y: -9999 };
     const targetMouse = { x: -9999, y: -9999 };
     let mouseInside = false;
     let autoMode = true;
-    let helmetFullyRevealed = isMobileViewport;
+    let helmetFullyRevealed = false;
     let autoRevealFrames = 0;
     const AUTO_REVEAL_THRESHOLD = 360;
     let idleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -340,9 +349,12 @@ export function HeroBackground() {
     if (!isMobileViewport) {
       (container || window).addEventListener("pointermove", onPointerMove as EventListener);
       (container || bgCanvas).addEventListener("pointerleave", onPointerLeave as EventListener);
-      (container || window).addEventListener("touchmove", onTouchMove as EventListener, { passive: true });
-      (container || window).addEventListener("touchend", onTouchEnd as EventListener);
     }
+    /* Touch listeners ativos em qualquer viewport. No desktop servem ao
+     * fallback de telas touch. No mobile sao o unico canal de input — mas
+     * o brushing so acontece quando mobileRevealRef.current for true. */
+    (container || window).addEventListener("touchmove", onTouchMove as EventListener, { passive: true });
+    (container || window).addEventListener("touchend", onTouchEnd as EventListener);
 
     /* ---- visibility (pausa render quando fora do viewport) ---- */
     let visibleInViewport = true;
@@ -372,14 +384,18 @@ export function HeroBackground() {
       // Render background
       bgRenderer.render(bgScene, bgCamera);
 
-      // Desktop only: helmet reveal logic
-      if (!isMobileViewport) {
+      /* Capacete: WebGL sempre renderiza (em desktop e mobile). O
+       * brushing da mascara so acontece no desktop (sempre) ou no mobile
+       * quando mobileRevealRef.current for true (usuario travou a tela). */
+      const brushEnabled = !isMobileViewport || mobileRevealRef.current;
+
+      if (brushEnabled) {
         const { w: cw, h: ch } = getSize();
         const hp = computeHelmetPlacement(cw, ch);
         const hpH = hp.size * helmetImgAspect;
 
-        // Auto-mode: lê posição do creature cursor
-        if (autoMode) {
+        // Auto-mode (creature cursor) so desktop — mobile e dedo-only
+        if (autoMode && !isMobileViewport) {
           const pos = (container as any)?.__creatureCursorPos;
           if (pos) {
             targetMouse.x = pos.x;
@@ -448,17 +464,18 @@ export function HeroBackground() {
                   helmetMaskCtx.fillStyle = "#fff";
                   helmetMaskCtx.fillRect(0, 0, helmetMaskCanvas.width, helmetMaskCanvas.height);
                   helmetFullyRevealed = true;
+                  onRevealedRef.current?.();
                 }
               }
             }
           }
           helmetMaskTexture.needsUpdate = true;
         }
+      }
 
-        // Render capacete
-        if (helmetQuad && hRenderer && hScene && hCamera) {
-          hRenderer.render(hScene, hCamera);
-        }
+      // Render capacete (sempre, em qualquer viewport)
+      if (helmetQuad && hRenderer && hScene && hCamera) {
+        hRenderer.render(hScene, hCamera);
       }
     };
 
@@ -540,9 +557,9 @@ export function HeroBackground() {
       if (!isMobileViewport) {
         (container || window).removeEventListener("pointermove", onPointerMove as EventListener);
         (container || bgCanvas).removeEventListener("pointerleave", onPointerLeave as EventListener);
-        (container || window).removeEventListener("touchmove", onTouchMove as EventListener);
-        (container || window).removeEventListener("touchend", onTouchEnd as EventListener);
       }
+      (container || window).removeEventListener("touchmove", onTouchMove as EventListener);
+      (container || window).removeEventListener("touchend", onTouchEnd as EventListener);
       cancelAnimationFrame(animId);
       if (idleTimer) clearTimeout(idleTimer);
       if (container) container.style.cursor = "";

@@ -1,18 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { CreatureCursor } from "./CreatureCursor";
 import { HeroBackground } from "./HeroBackground";
 import { useViewport } from "@/hooks/useViewport";
-import { computeHelmetPlacement } from "@/utils/helmetPlacement";
 
 type RevealState = "idle" | "locked" | "revealed";
 
 export function HeroCursorReveal() {
   const containerRef = useRef<HTMLDivElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
-  const helmetRef = useRef<HTMLImageElement>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [revealState, setRevealState] = useState<RevealState>("idle");
   const viewport = useViewport();
@@ -56,32 +54,9 @@ export function HeroCursorReveal() {
     setRevealState((s) => (s === "idle" ? "locked" : "idle"));
   };
 
-  // Mobile: position 1.png statically over the face in 3.svg
-  useEffect(() => {
-    if (isDesktop) return;
-    const el = helmetRef.current;
-    const frame = bgRef.current;
-    if (!el || !frame) return;
-
-    const MOBILE_HELMET_SCALE = 0.92;
-    const update = () => {
-      const w = frame.offsetWidth;
-      const h = frame.offsetHeight;
-      const hp = computeHelmetPlacement(w, h);
-      const size = hp.size * MOBILE_HELMET_SCALE;
-      // Centraliza no ponto médio do rosto
-      const cx = hp.x + hp.size / 2;
-      const cy = hp.y + hp.size * 0.36;
-      el.style.left = `${cx - size / 2 - size * 0.021}px`;
-      el.style.top = `${cy - size / 2 - size * 0.145}px`;
-      el.style.width = `${size}px`;
-      el.style.display = "block";
-    };
-
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, [isDesktop]);
+  const handleRevealed = useCallback(() => {
+    setRevealState("revealed");
+  }, []);
 
   return (
     <section
@@ -89,7 +64,10 @@ export function HeroCursorReveal() {
       id="top"
       ref={containerRef}
     >
-      <HeroBackground />
+      <HeroBackground
+        mobileRevealActive={revealState === "locked"}
+        onRevealed={handleRevealed}
+      />
 
       {isDesktop && (
         // eslint-disable-next-line @next/next/no-img-element
@@ -118,22 +96,6 @@ export function HeroCursorReveal() {
             className="hero-bg-image"
             onLoad={() => setIsLoaded(true)}
           />
-          {/* Mobile: static helmet overlay (no WebGL) */}
-          {!isDesktop && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              ref={helmetRef}
-              src="/images/1.png"
-              alt=""
-              style={{
-                position: "absolute",
-                zIndex: 2,
-                height: "auto",
-                display: "none",
-                pointerEvents: "none",
-              }}
-            />
-          )}
         </div>
       </div>
 
