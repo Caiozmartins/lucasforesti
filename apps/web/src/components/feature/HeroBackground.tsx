@@ -332,6 +332,11 @@ export function HeroBackground({
     let autoRevealFrames = 0;
     const AUTO_REVEAL_THRESHOLD = 360;
     let idleTimer: ReturnType<typeof setTimeout> | null = null;
+    /* Cap no mobile: creature brusha so ate X% de cobertura. Alem disso,
+     * o brushing automatico para — so o toque do usuario revela o resto.
+     * Assim o creature mostra o efeito sem auto-completar. */
+    let currentCoverage = 0;
+    const AUTO_BRUSH_CAP_MOBILE = 0.35;
 
     /* ---- auto-reveal anim (usuario saiu do hero ou desistiu via botao) ---- */
     let autoRevealing = false;
@@ -485,21 +490,28 @@ export function HeroBackground({
               smoothMouse.y >= hp.y && smoothMouse.y <= hp.y + hpH
             ) {
               autoRevealFrames++;
-              const maskRadius = isMobileViewport
-                ? REVEAL_RADIUS_MOBILE_PX
-                : REVEAL_RADIUS_BASE * (cw / REF_W);
-              const grd = helmetMaskCtx.createRadialGradient(
-                smoothMouse.x, smoothMouse.y, 0,
-                smoothMouse.x, smoothMouse.y, maskRadius
-              );
-              grd.addColorStop(0, "rgba(255,255,255,1)");
-              grd.addColorStop(0.6, "rgba(255,255,255,0.6)");
-              grd.addColorStop(1, "rgba(255,255,255,0)");
-              helmetMaskCtx.fillStyle = grd;
-              helmetMaskCtx.fillRect(
-                smoothMouse.x - maskRadius, smoothMouse.y - maskRadius,
-                maskRadius * 2, maskRadius * 2
-              );
+              /* Cap: no mobile, se autoMode ta brushando (creature) e ja
+               * passou da cobertura-limite, nao acumula mais. User touch
+               * ignora esse cap e pode revelar ate 100%. */
+              const isCappedAutoBrush =
+                isMobileViewport && autoMode && currentCoverage >= AUTO_BRUSH_CAP_MOBILE;
+              if (!isCappedAutoBrush) {
+                const maskRadius = isMobileViewport
+                  ? REVEAL_RADIUS_MOBILE_PX
+                  : REVEAL_RADIUS_BASE * (cw / REF_W);
+                const grd = helmetMaskCtx.createRadialGradient(
+                  smoothMouse.x, smoothMouse.y, 0,
+                  smoothMouse.x, smoothMouse.y, maskRadius
+                );
+                grd.addColorStop(0, "rgba(255,255,255,1)");
+                grd.addColorStop(0.6, "rgba(255,255,255,0.6)");
+                grd.addColorStop(1, "rgba(255,255,255,0)");
+                helmetMaskCtx.fillStyle = grd;
+                helmetMaskCtx.fillRect(
+                  smoothMouse.x - maskRadius, smoothMouse.y - maskRadius,
+                  maskRadius * 2, maskRadius * 2
+                );
+              }
             }
 
             if (autoRevealFrames % 20 === 0) {
@@ -519,6 +531,7 @@ export function HeroBackground({
                 }
                 const avg = bright / (count || 1);
                 const coverage = avg / 255;
+                currentCoverage = coverage;
 
                 if (coverage >= 0.75) {
                   container?.classList.add("helmet-revealed");

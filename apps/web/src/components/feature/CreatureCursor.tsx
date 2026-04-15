@@ -45,17 +45,16 @@ export function CreatureCursor({ mobile = false }: Props = {}) {
       const from = "center" as const;
 
       // Mobile: escala e tamanho bem menores pra hint discreto, nao invasivo
-      const sizeEm = mobile ? 2.4 : 10;
       const scaleStagger = mobile
-        ? stagger([0.5, 1.4], { ease: "inQuad", grid, from })
+        ? stagger([0.3, 0.9], { ease: "inQuad", grid, from })
         : stagger([2, 5], { ease: "inQuad", grid, from });
       const opacityStagger = stagger([1, 0.1], { grid, from });
 
       const particleEls = creatureEl.querySelectorAll<HTMLDivElement>(":scope > div");
 
       utils.set(creatureEl, {
-        width: ROWS * sizeEm + "em",
-        height: ROWS * sizeEm + "em",
+        width: mobile ? "147px" : ROWS * 10 + "em",
+        height: mobile ? "147px" : ROWS * 10 + "em",
       });
 
       utils.set(particleEls, {
