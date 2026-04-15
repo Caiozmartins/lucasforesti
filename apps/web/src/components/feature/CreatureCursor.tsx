@@ -133,7 +133,7 @@ export function CreatureCursor({ mobile = false }: Props = {}) {
       const autoMove = createTimeline({ autoplay: false })
         .add(cursor, {
           x: mobile
-            ? [-viewport.w * 0.28, viewport.w * 0.28]
+            ? [-viewport.w * 0.15, viewport.w * 0.15]
             : [-viewport.w * 0.45, viewport.w * 0.45],
           modifier: mobile
             ? undefined
