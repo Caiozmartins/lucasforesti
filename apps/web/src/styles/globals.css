@@ -25,11 +25,16 @@
 
 html {
   scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar {
+  display: none;
 }
 
 body {
   margin: 0;
-  min-height: 100vh;
+  min-height: 100svh;
   background: #cad5de;
   color: var(--text);
   font-family: "Arial Narrow", "Segoe UI", sans-serif;
@@ -311,13 +316,13 @@ img {
 }
 
 .hero-shell {
-  min-height: 220vh;
+  min-height: 220svh;
 }
 
 .hero-sticky {
   position: sticky;
   top: 0;
-  min-height: 100vh;
+  min-height: 100svh;
   display: grid;
   grid-template-columns: 1.05fr 1fr;
   align-items: center;
@@ -901,55 +906,6 @@ img {
 }
 
 
-@media (max-width: 1100px) {
-
-  .intro-overlay,
-  .hero-sticky,
-  .manifesto-grid,
-  .story-rail,
-  .season-section,
-  .gallery-story,
-  .partners-showcase,
-  .closing-section,
-  .cards-grid,
-  .season-list,
-  .partners-shell,
-  .partner-pillars {
-    grid-template-columns: 1fr;
-  }
-
-  .hero-stats {
-    grid-template-columns: 1fr;
-    margin-top: 1rem;
-  }
-
-  .hero-stack {
-    min-height: 54vh;
-  }
-
-  .gallery-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .intro-panel {
-    justify-self: stretch;
-  }
-
-  .story-sidebar-inner {
-    position: relative;
-    top: auto;
-    min-height: auto;
-  }
-
-  .story-step {
-    min-height: auto;
-  }
-
-  .gallery-card-large {
-    min-height: 32rem;
-  }
-}
-
 /* Liquid Blob Cursor */
 .liquid-blob-cursor {
   position: absolute;
@@ -997,14 +953,14 @@ img {
 
 /* Helmet Zoom Scroll Transition */
 .helmet-zoom-scroll {
-  height: 400vh;
+  height: 300svh;
   position: relative;
 }
 
 .helmet-zoom-sticky {
   position: sticky;
   top: 0;
-  height: 100vh;
+  height: 100svh;
   width: 100%;
   overflow: hidden;
   background: #cad5de;
@@ -1033,10 +989,296 @@ img {
   object-fit: cover;
 }
 
+/* ── Horizontal Gallery ── */
+.hg-outer {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.hg-sticky {
+  position: relative;
+  width: 100%;
+  height: 100svh;
+  overflow: hidden;
+}
+
+.hg-bg-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+.hg-track-wrap {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
+
+.hg-track {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 6vh 4vw;
+  height: 100%;
+  will-change: transform;
+}
+
+/* Coluna: agrupa 1 ou 2 fotos empilhadas verticalmente */
+.hg-col {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3vh;
+}
+
+.hg-col--center {
+  align-items: center;
+}
+
+/* Spacer entre colunas: cria o ritmo de pausa */
+.hg-spacer {
+  flex: 0 0 auto;
+  width: 6vw;
+  align-self: stretch;
+}
+
+.hg-spacer--half {
+  width: 3vw;
+}
+
+/* Item dentro de uma coluna: eyebrow + foto */
+.hg-item {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.hg-eyebrow {
+  display: block;
+  font-size: 0.68rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #555;
+  padding-left: 0.25rem;
+  position: relative;
+}
+
+.hg-eyebrow::before {
+  content: "";
+  display: inline-block;
+  width: 1.5rem;
+  height: 1px;
+  background: currentColor;
+  vertical-align: middle;
+  margin-right: 0.6rem;
+  opacity: 0.5;
+}
+
+.hg-img-w {
+  position: relative;
+  overflow: hidden;
+  background: #d4d4d4;
+}
+
+/* ── Subheader section (vem depois da galeria) ── */
+.subheader-section {
+  position: relative;
+  width: 100%;
+  min-height: 100svh;
+  /* Sem background sólido — deixa o canvas fixo (z-index: -1) aparecer
+     atrás. As seções acima (helmet com fundo #cad5de e gallery com seu
+     próprio canvas) escondem o fixo durante a navegação. */
+}
+
+/*
+ * Canvas FIXO no viewport. Z-index negativo pra ficar atrás de TUDO.
+ * As seções acima (helmet com fundo opaco, gallery com seu próprio canvas
+ * opaco) escondem este canvas durante a navegação. Quando a gallery termina,
+ * o canvas fixo é revelado já em sync visual com o canvas da gallery.
+ */
+.subheader-bg-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100svh;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Mobile/tablet: position fixed + 100vh causa pulo no Safari iOS toda vez
+ * que a barra de URL aparece/some. Mudamos para absolute (preso ao parent
+ * .subheader-section) para o canvas nao reagir ao scroll. */
+@media (max-width: 1024px) {
+  .subheader-bg-canvas {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+  }
+}
+
+.subheader-content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100svh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 4vh 4vw;
+}
+
+.subheader-image {
+  /* Aspect ratio retrato: ~290/550 = 0.527 (igual ao viewBox cropado) */
+  height: 75vh;
+  width: auto;
+  aspect-ratio: 290 / 550;
+  display: block;
+  pointer-events: none;
+  /* Garante que o SVG nao seja recortado pelo container */
+  overflow: visible;
+}
+
+@media (max-width: 768px) {
+  .subheader-content {
+    height: auto;
+    min-height: 100svh;
+    padding: 6vh 1.25rem 4vh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .subheader-image {
+    height: auto;
+    width: min(85vw, 320px);
+    max-height: 70svh;
+  }
+}
+
+/* SVG statement overlay */
+.hg-bigquote-section {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.hg-bigquote-section .hg-statement-img {
+  width: 90%;
+  max-width: none;
+  max-height: 80vh;
+  height: auto;
+  object-fit: contain;
+}
+
+/* ── Horizontal Gallery: mobile vertical variant ──
+ * On mobile we render <HorizontalGalleryMobile /> instead of the desktop
+ * pinned horizontal scroll. The desktop component is removed from the tree
+ * by page.tsx (via useIsMobile), so .hg-outer no longer needs to be hidden
+ * here — keeping a display:none would also kill the GSAP ScrollTrigger
+ * pinning math during dev mode resizes.
+ */
+.hg-mobile {
+  position: relative;
+  width: 100%;
+  background: linear-gradient(180deg, #1b3366 0%, #3a5a8a 60%, #faf8f4 100%);
+  padding: clamp(4rem, 10svh, 8rem) 1.25rem clamp(3rem, 8svh, 6rem);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2.5rem, 6svh, 5rem);
+  overflow: hidden;
+}
+
+.hg-mobile__item {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  opacity: 0;
+  transform: translateY(48px);
+  transition:
+    opacity 0.9s var(--ease-default),
+    transform 0.9s var(--ease-default);
+  will-change: opacity, transform;
+}
+
+.hg-mobile__item.is-revealed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.hg-mobile__item--offset-right {
+  align-self: flex-end;
+  width: 78%;
+}
+
+.hg-mobile__item--offset-left {
+  align-self: flex-start;
+  width: 78%;
+}
+
+.hg-mobile__label {
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(250, 248, 244, 0.78);
+  display: inline-flex;
+  align-items: center;
+}
+
+.hg-mobile__label::before {
+  content: "";
+  display: inline-block;
+  width: 1.25rem;
+  height: 1px;
+  background: currentColor;
+  margin-right: 0.5rem;
+  opacity: 0.5;
+}
+
+.hg-mobile__img-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--hg-mobile-ar, 4 / 5);
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.hg-mobile__img-wrap img {
+  object-fit: cover;
+}
+
+.hg-mobile__statement {
+  margin-top: 4vh;
+  width: 100%;
+  align-items: center;
+}
+
+.hg-mobile__statement img {
+  width: 92%;
+  max-width: 520px;
+  height: auto;
+}
+
 /* Hero Cursor Reveal */
 .hero-cursor-reveal {
   position: relative;
-  min-height: 100vh;
+  min-height: 100svh;
   overflow: hidden;
   cursor: none;
   background: #cad5de;
@@ -1109,6 +1351,22 @@ img {
 .hero-bg-image {
   object-fit: cover;
   object-position: center top;
+}
+
+.hero-giphy {
+  position: absolute;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  z-index: 20;
+  width: 120px;
+  height: auto;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+
+.hero-cursor-reveal.helmet-revealed .hero-giphy {
+  opacity: 1;
 }
 
 /* Canvas WebGL: capacete revelado pelo BlobTrail */
@@ -1256,51 +1514,69 @@ img {
   }
 }
 
-@media (max-width: 768px) {
-  /* Hero mobile: foto full-bleed como Lando */
-  .hero-cursor-reveal {
-    min-height: 100svh;
+/* ── Tablet (769-1024px) ──
+ * Antes desse bloco existia apenas 768px e desktop, deixando iPad portrait
+ * (820x1180), iPad mini (768x1024) e Surface no "limbo": layout desktop
+ * apertado sem ajuste algum. Aqui ajustamos paddings, fontes e o logo. */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .page-shell {
+    padding: 0 1.5rem 4rem;
   }
 
-  .hero-bg-layer {
-    justify-content: center;
-    align-items: flex-end;
-    padding: 0;
+  .site-header {
+    padding: 1.25rem 1.5rem;
+  }
+
+  .hero-logo {
+    max-width: 110px;
+  }
+
+  .hero-logo-center {
+    height: clamp(56px, 7vw, 80px);
+  }
+
+  .hero-content {
+    padding: 5rem 2rem 2rem;
+    max-width: 70%;
+  }
+}
+
+/* Hero / helmet ajustes valem ate 1024px (tablet incluido) — sincronizado
+ * com MOBILE_BREAKPOINT_PX em HeroBackground.tsx / HelmetZoomSection.tsx.
+ * Antes era 768px, mas isso deixava iPad portrait (820x1180) divergente:
+ * o JS calculava layout mobile e o CSS aplicava desktop, desalinhando o
+ * canvas WebGL da foto de fundo. */
+@media (max-width: 1024px) {
+  .hero-cursor-reveal {
+    min-height: 100svh;
+    cursor: auto;
   }
 
   .hero-bg-frame {
-    width: 100vw;
-    height: 100vh;
-    height: 100svh;
-    transform: translateY(18vh) !important;
-    opacity: 1 !important;
+    transform: translateY(18vh);
   }
 
   .hero-bg-image {
-    object-fit: cover;
-    object-position: center top;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    object-position: center top !important;
   }
 
-  .hero-helmet-canvas,
   .liquid-blob-cursor {
     display: none;
   }
+}
 
-  .helmet-zoom-scroll {
-    height: auto;
-  }
-
-  .helmet-zoom-sticky {
-    position: relative;
-  }
-
-  .helmet-zoom-video-wrap {
-    display: none;
-  }
-
-
+@media (max-width: 768px) {
   .site-header {
-    padding: 1.25rem;
+    /* env(safe-area-inset-*) precisa do viewport meta com viewportFit:
+     * "cover" (configurado em layout.tsx). max() garante que a regra
+     * funciona mesmo em browsers sem suporte a env(). */
+    padding-top: max(1.25rem, env(safe-area-inset-top));
+    padding-right: max(1.25rem, env(safe-area-inset-right));
+    padding-bottom: 1.25rem;
+    padding-left: max(1.25rem, env(safe-area-inset-left));
   }
 
   .intro-brand {
@@ -1328,7 +1604,10 @@ img {
   }
 
   .page-shell {
-    padding: 0 1rem 4rem;
+    padding-top: 0;
+    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-bottom: 4rem;
+    padding-left: max(1rem, env(safe-area-inset-left));
   }
 
   .hero-sticky {
@@ -1364,5 +1643,68 @@ img {
   .site-footer {
     width: min(1200px, calc(100% - 2rem));
     flex-direction: column;
+  }
+}
+
+/* ── Extra-small (≤480px) ── iPhone SE (375x667), Galaxy A14 (360x800)
+ * Telas estreitas precisam de mais respiro horizontal e fontes menores. */
+@media (max-width: 480px) {
+  .hg-mobile__item--offset-right,
+  .hg-mobile__item--offset-left {
+    width: 88%;
+  }
+
+  .hg-mobile {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .site-header {
+    padding: 1rem;
+  }
+
+  .intro-copy h1 {
+    font-size: clamp(2.6rem, 14vw, 4rem);
+  }
+
+  .hero-copy h1 {
+    font-size: clamp(2.8rem, 12vw, 4.5rem);
+  }
+}
+
+.signature-scroll {
+  position: relative;
+  height: 200svh;
+  width: 100%;
+}
+
+.signature-scroll__sticky {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.signature-scroll__container {
+  width: 100%;
+  max-width: 640px;
+  padding: 0 3rem;
+  display: flex;
+  justify-content: center;
+  filter: drop-shadow(0 0 20px rgba(27, 51, 102, 0.6));
+}
+
+.signature-scroll__svg {
+  width: 100%;
+  height: auto;
+}
+
+@media (max-width: 900px) {
+  .signature-scroll__container {
+    padding: 0 1.5rem;
   }
 }

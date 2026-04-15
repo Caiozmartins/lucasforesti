@@ -102,7 +102,12 @@ const BG_FS = `
 
   void main() {
     float timeDelta = delta * 0.0001;
-    float noise = abs(cnoise(vec3(vUv*2.0, timeDelta+(detail * 0.5))));
+    // Corrige aspect ratio: sem isso, em portrait mobile o noise fica
+    // esticado verticalmente. Multiplica vUv pelo ratio antes de samplear
+    // para que o padrão de noise mantenha proporção 1:1 em qualquer tela.
+    float aspect = resolution.x / resolution.y;
+    vec2 aspectUv = vec2(vUv.x * aspect, vUv.y) * 2.0;
+    float noise = abs(cnoise(vec3(aspectUv, timeDelta+(detail * 0.5))));
 
     float reveal = texture2D(u_mask, vUv).r;
 
@@ -180,19 +185,63 @@ const HELMET_FS = `
 `;
 
 /* ---------- constantes ---------- */
-const REVEAL_RADIUS_BASE = 220;
+const REVEAL_RADIUS_BASE = 120;
 const REF_W = 1440;
 
-const HELMET_X_BASE = 360;
-const HELMET_Y_BASE = 100;
-const HELMET_SIZE_BASE = 740;
+// Source image (3.svg) intrinsic aspect ratio
+const SRC_IMG_AR = 1792.5 / 1344;
 
-function computeHelmetPlacement(containerW: number) {
-  const scale = containerW / REF_W;
+// Face position in source image (normalized 0–1)
+const FACE_NX = 0.23684;
+const FACE_NSIZE = 0.5409;
+
+// CSS transform on .hero-bg-frame, per breakpoint:
+//   desktop: translateY(10vh) scale(0.95)
+//   mobile (≤1024px): translateY(18vh)  ← no scale, "Lando full-bleed"
+// Keep these in sync with the .hero-bg-frame rules in globals.css.
+// IMPORTANT: o criterio aqui DEVE ser o mesmo do CSS @media (max-width).
+// Antes usavamos aspect-ratio (coverByHeight), o que causava divergencia
+// entre 769-1024px (iPad) onde JS achava "mobile" mas CSS aplicava desktop.
+const FRAME_SCALE = 0.95;
+const FRAME_TRANSLATE_VH = 0.10;
+const MOBILE_FRAME_SCALE = 1;
+const MOBILE_FRAME_TRANSLATE_VH = 0.18;
+const MOBILE_BREAKPOINT_PX = 1024;
+
+function isMobileLayout() {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT_PX}px)`).matches;
+}
+
+function computeHelmetPlacement(containerW: number, containerH: number) {
+  // object-fit: cover picks the larger scale.
+  const contAR = containerW / containerH;
+  const coverByHeight = contAR <= SRC_IMG_AR;
+  const coverW = coverByHeight ? containerH * SRC_IMG_AR : containerW;
+
+  // object-position is `center top` on both breakpoints. The face/visor box
+  // is horizontally centered in the source image (FACE_NX is the LEFT edge:
+  // 0.237 + FACE_NSIZE/2 ≈ 0.507), so center alignment already lands the
+  // visor at the horizontal screen center.
+  const coverOffsetX = (containerW - coverW) / 2;
+
+  // Position in frame coordinates (before CSS transform).
+  const frameX = coverOffsetX + FACE_NX * coverW;
+  const frameSize = FACE_NSIZE * coverW;
+
+  // Critério agora segue o CSS (matchMedia), nao aspect ratio.
+  const useMobile = isMobileLayout();
+  const scale = useMobile ? MOBILE_FRAME_SCALE : FRAME_SCALE;
+  const translateVh = useMobile ? MOBILE_FRAME_TRANSLATE_VH : FRAME_TRANSLATE_VH;
+
+  // Apply CSS transform: scale from center, then translateY.
+  const cx = containerW / 2;
+  const cy = containerH / 2;
+
   return {
-    x: HELMET_X_BASE * scale,
-    y: HELMET_Y_BASE * scale,
-    size: HELMET_SIZE_BASE * scale,
+    x: cx + (frameX - cx) * scale,
+    y: cy - cy * scale + containerH * translateVh,
+    size: frameSize * scale,
   };
 }
 
@@ -206,7 +255,15 @@ export function HeroBackground() {
     if (!bgCanvas || !helmetCanvas) return;
 
     const container = bgCanvas.closest(".hero-cursor-reveal") as HTMLElement | null;
-    if (container) container.style.cursor = "none";
+
+    // Detect mobile/tablet — used to cap pixelRatio, drive auto-reveal,
+    // and pick the right cursor visibility. Single source of truth.
+    const isMobileViewport = window.matchMedia("(max-width: 1024px)").matches;
+    if (container) container.style.cursor = isMobileViewport ? "auto" : "none";
+
+    // Cap mais agressivo no mobile: iPhones tem DPR=3, renderizar Perlin
+    // noise em ~4x pixels mata a GPU. 1.5 mantem nitidez sem derrubar FPS.
+    const PIXEL_RATIO_CAP = isMobileViewport ? 1.5 : 2;
 
     const getSize = () => {
       const r = container?.getBoundingClientRect();
@@ -235,7 +292,7 @@ export function HeroBackground() {
     const bgCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
     const bgRenderer = new THREE.WebGLRenderer({ canvas: bgCanvas, antialias: true });
-    bgRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    bgRenderer.setPixelRatio(Math.min(window.devicePixelRatio, PIXEL_RATIO_CAP));
     bgRenderer.setSize(initW, initH, false);
 
     const bgMaterial = new THREE.ShaderMaterial({
@@ -256,7 +313,7 @@ export function HeroBackground() {
 
     /* ======== RENDERER 2: Capacete (z-index 2) ======== */
     const hRenderer = new THREE.WebGLRenderer({ canvas: helmetCanvas, alpha: true, antialias: true });
-    hRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    hRenderer.setPixelRatio(Math.min(window.devicePixelRatio, PIXEL_RATIO_CAP));
     hRenderer.setSize(initW, initH, false);
 
     const hScene = new THREE.Scene();
@@ -275,7 +332,7 @@ export function HeroBackground() {
       const img = helmetTexture.image as HTMLImageElement;
       helmetImgAspect = img.naturalHeight / img.naturalWidth;
       const { w, h } = getSize();
-      const hp = computeHelmetPlacement(w);
+      const hp = computeHelmetPlacement(w, h);
 
       helmetMaterial = new THREE.ShaderMaterial({
         vertexShader: HELMET_VS,
@@ -292,6 +349,35 @@ export function HeroBackground() {
 
       helmetQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), helmetMaterial);
       hScene.add(helmetQuad);
+
+      // Auto-reveal mobile: simula um cursor varrendo a area do visor em
+      // espiral. Sem isso, no celular o capacete fica eternamente mascarado
+      // porque nao tem cursor nem CreatureCursor (display:none no mobile).
+      if (isMobileViewport) {
+        const startT = performance.now();
+        const SWEEP_DURATION = 1600;
+        const sweep = () => {
+          if (helmetFullyRevealed) return;
+          const now = performance.now();
+          const t = Math.min(1, (now - startT) / SWEEP_DURATION);
+          const { w: cw, h: ch } = getSize();
+          const hp2 = computeHelmetPlacement(cw, ch);
+          const hpH2 = hp2.size * helmetImgAspect;
+          // Espiral: comeca grande, fecha no centro do visor
+          const cx = hp2.x + hp2.size / 2;
+          const cy = hp2.y + hpH2 * 0.4;
+          const angle = t * Math.PI * 4;
+          const radius = (1 - t) * hp2.size * 0.45;
+          targetMouse.x = cx + Math.cos(angle) * radius;
+          targetMouse.y = cy + Math.sin(angle) * radius;
+          smoothMouse.x = targetMouse.x;
+          smoothMouse.y = targetMouse.y;
+          mouseInside = true;
+          autoMode = true;
+          if (t < 1) requestAnimationFrame(sweep);
+        };
+        requestAnimationFrame(sweep);
+      }
     });
 
     /* ---- mouse tracking ---- */
@@ -337,14 +423,28 @@ export function HeroBackground() {
     (container || window).addEventListener("touchmove", onTouchMove as EventListener, { passive: true });
     (container || window).addEventListener("touchend", onTouchEnd as EventListener);
 
+    /* ---- visibility (pausa render quando fora do viewport) ---- */
+    let visibleInViewport = true;
+    const visObserver = container
+      ? new IntersectionObserver(
+          ([entry]) => { visibleInViewport = !!entry?.isIntersecting; },
+          { threshold: 0 }
+        )
+      : null;
+    if (container && visObserver) visObserver.observe(container);
+
     /* ---- animation ---- */
     let animId = 0;
 
     const animate = (time: number) => {
       animId = requestAnimationFrame(animate);
 
-      const { w: cw } = getSize();
-      const hp = computeHelmetPlacement(cw);
+      // Pausa render quando o hero saiu do viewport — economiza GPU/bateria
+      // mobile. Continua atualizando uniforms para nao desalinhar quando voltar.
+      if (!visibleInViewport) return;
+
+      const { w: cw, h: ch } = getSize();
+      const hp = computeHelmetPlacement(cw, ch);
       const hpH = hp.size * helmetImgAspect;
 
       // Auto-mode: lê posição do creature cursor
@@ -398,11 +498,37 @@ export function HeroBackground() {
             );
           }
 
-          // Após tempo suficiente, revela tudo de vez
-          if (autoRevealFrames >= AUTO_REVEAL_THRESHOLD) {
-            helmetMaskCtx.fillStyle = "#fff";
-            helmetMaskCtx.fillRect(0, 0, helmetMaskCanvas.width, helmetMaskCanvas.height);
-            helmetFullyRevealed = true;
+          // Verifica cobertura real da máscara a cada 20 frames
+          if (autoRevealFrames % 20 === 0) {
+            const sx = Math.round(hp.x);
+            const sy = Math.round(hp.y);
+            const sw = Math.round(hp.size);
+            const sh = Math.round(hpH);
+            if (sw > 0 && sh > 0) {
+              const imgData = helmetMaskCtx.getImageData(sx, sy, sw, sh);
+              const px = imgData.data;
+              let bright = 0;
+              const step = 40 * 4;
+              let count = 0;
+              for (let i = 0; i < px.length; i += step) {
+                bright += px[i]!;
+                count++;
+              }
+              const avg = bright / (count || 1);
+              const coverage = avg / 255;
+
+              // Giphy aparece em 75%
+              if (coverage >= 0.75) {
+                container?.classList.add("helmet-revealed");
+              }
+
+              // Revela tudo em 85%
+              if (coverage >= 0.85) {
+                helmetMaskCtx.fillStyle = "#fff";
+                helmetMaskCtx.fillRect(0, 0, helmetMaskCanvas.width, helmetMaskCanvas.height);
+                helmetFullyRevealed = true;
+              }
+            }
           }
         }
         helmetMaskTexture.needsUpdate = true;
@@ -414,9 +540,38 @@ export function HeroBackground() {
       }
     };
 
-    /* ---- resize ---- */
-    const resize = () => {
+    /* ---- resize ----
+     * iOS Safari dispara `resize` toda vez que a barra de URL aparece/some,
+     * mudando window.innerHeight em ~60-80px. Sem proteção, isso reseta a
+     * mascara do capacete e causa flicker no canvas.
+     *
+     * Estrategia:
+     * 1. Threshold: ignora mudancas de altura ≤ 120px se a largura nao mudou
+     *    (provavel barra de URL, nao rotacao real)
+     * 2. Preserva mascara: copia o canvas 2D antes de redimensionar e desenha
+     *    de volta apos resize, escalando proporcionalmente
+     * 3. Usa ResizeObserver no container em vez de window.resize, mais preciso
+     */
+    let lastResizeW = initW;
+    let lastResizeH = initH;
+    const URL_BAR_THRESHOLD_PX = 120;
+
+    const resize = (force = false) => {
       const { w, h } = getSize();
+
+      // Skip se nada mudou de fato (ou se eh apenas a URL bar do iOS)
+      if (!force) {
+        const dW = Math.abs(w - lastResizeW);
+        const dH = Math.abs(h - lastResizeH);
+        if (dW === 0 && dH === 0) return;
+        if (dW <= 1 && dH <= URL_BAR_THRESHOLD_PX) return;
+      }
+
+      // Preserva mascara antiga antes de redimensionar
+      const oldMaskCanvas = document.createElement("canvas");
+      oldMaskCanvas.width = helmetMaskCanvas.width;
+      oldMaskCanvas.height = helmetMaskCanvas.height;
+      oldMaskCanvas.getContext("2d")!.drawImage(helmetMaskCanvas, 0, 0);
 
       bgRenderer.setSize(w, h, false);
       bgMaterial.uniforms.resolution.value.set(w, h);
@@ -426,22 +581,40 @@ export function HeroBackground() {
       helmetMaskCanvas.height = h;
       helmetMaskCtx.fillStyle = "#000";
       helmetMaskCtx.fillRect(0, 0, w, h);
+      // Restaura mascara escalada para a nova resolucao
+      helmetMaskCtx.drawImage(oldMaskCanvas, 0, 0, w, h);
       helmetMaskTexture.needsUpdate = true;
+
       if (helmetMaterial) {
         const hDpr = hRenderer.getPixelRatio();
-        const hp = computeHelmetPlacement(w);
+        const hp = computeHelmetPlacement(w, h);
         helmetMaterial.uniforms.u_resolution.value.set(w * hDpr, h * hDpr);
         helmetMaterial.uniforms.u_helmetTopLeft.value.set(hp.x * hDpr, hp.y * hDpr);
         helmetMaterial.uniforms.u_helmetSize.value.set(hp.size * hDpr, hp.size * helmetImgAspect * hDpr);
       }
+
+      lastResizeW = w;
+      lastResizeH = h;
     };
 
-    resize();
-    window.addEventListener("resize", resize);
+    resize(true);
+
+    // ResizeObserver no container — só dispara quando o container muda
+    // de tamanho de fato (rotacao, breakpoint), nao em scrolls do iOS.
+    const resizeObserver = container
+      ? new ResizeObserver(() => resize())
+      : null;
+    if (container && resizeObserver) resizeObserver.observe(container);
+
+    // Fallback para window.resize com o threshold (cobre browsers antigos)
+    const onWindowResize = () => resize();
+    window.addEventListener("resize", onWindowResize);
     animId = requestAnimationFrame(animate);
 
     return () => {
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", onWindowResize);
+      resizeObserver?.disconnect();
+      visObserver?.disconnect();
       (container || window).removeEventListener("pointermove", onPointerMove as EventListener);
       (container || bgCanvas).removeEventListener("pointerleave", onPointerLeave as EventListener);
       (container || window).removeEventListener("touchmove", onTouchMove as EventListener);

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
 import "../styles/globals.css";
@@ -7,6 +7,13 @@ export const metadata: Metadata = {
   title: "Lucas Foresti",
   description:
     "Plataforma de marca pessoal de Lucas Foresti, com foco em performance, identidade visual e parceiros."
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: "cover"
 };
 
 export default function RootLayout({
