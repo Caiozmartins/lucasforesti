@@ -7,13 +7,54 @@ import { HeroBackground } from "./HeroBackground";
 import { useViewport } from "@/hooks/useViewport";
 import { computeHelmetPlacement } from "@/utils/helmetPlacement";
 
+type RevealState = "idle" | "locked" | "revealed";
+
 export function HeroCursorReveal() {
   const containerRef = useRef<HTMLDivElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
   const helmetRef = useRef<HTMLImageElement>(null);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [revealState, setRevealState] = useState<RevealState>("idle");
   const viewport = useViewport();
   const isDesktop = viewport === "desktop";
+
+  /* Scroll lock no <body> quando revealState === "locked".
+   * iOS Safari nao respeita overflow:hidden direito, entao usamos o truque
+   * do position:fixed salvando/restaurando scrollY — o unico jeito confiavel. */
+  useEffect(() => {
+    if (revealState !== "locked") return;
+    const scrollY = window.scrollY;
+    const body = document.body;
+    const prev = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+      overflow: body.style.overflow,
+    };
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+    body.style.overflow = "hidden";
+    body.classList.add("is-reveal-locked");
+    return () => {
+      body.style.position = prev.position;
+      body.style.top = prev.top;
+      body.style.left = prev.left;
+      body.style.right = prev.right;
+      body.style.width = prev.width;
+      body.style.overflow = prev.overflow;
+      body.classList.remove("is-reveal-locked");
+      window.scrollTo(0, scrollY);
+    };
+  }, [revealState]);
+
+  const handleTapLock = () => {
+    setRevealState((s) => (s === "idle" ? "locked" : "idle"));
+  };
 
   // Mobile: position 1.png statically over the face in 3.svg
   useEffect(() => {
@@ -107,9 +148,16 @@ export function HeroCursorReveal() {
         />
       )}
 
-      {!isDesktop && (
-        <button type="button" className="hero-tap-lock" aria-label="Tap to lock and reveal">
-          <span className="hero-tap-lock__label">TAP TO LOCK</span>
+      {!isDesktop && revealState !== "revealed" && (
+        <button
+          type="button"
+          className={`hero-tap-lock${revealState === "locked" ? " is-locked" : ""}`}
+          onClick={handleTapLock}
+          aria-label={revealState === "idle" ? "Tap to lock and reveal" : "Tap to unlock"}
+        >
+          <span className="hero-tap-lock__label">
+            {revealState === "idle" ? "TAP TO LOCK" : "TAP TO UNLOCK"}
+          </span>
           <span className="hero-tap-lock__icon" aria-hidden>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2" />

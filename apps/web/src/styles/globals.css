@@ -1413,11 +1413,25 @@ img {
   background: #d7ff4f;
   color: #121212;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  transition: background 0.25s ease;
+}
+
+.hero-tap-lock.is-locked .hero-tap-lock__icon {
+  background: #121212;
+  color: #d7ff4f;
 }
 
 .hero-tap-lock__icon svg {
   width: 1.5rem;
   height: 1.5rem;
+}
+
+/* Enquanto o scroll-lock do reveal ativo: trava qualquer gesto de scroll
+ * no documento inteiro. O body ja tem position:fixed aplicado via JS. */
+body.is-reveal-locked,
+body.is-reveal-locked html {
+  touch-action: none;
+  overscroll-behavior: none;
 }
 
 @media (max-width: 1024px) {
