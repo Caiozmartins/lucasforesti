@@ -198,17 +198,24 @@ const SMOOTH_LERP_MOBILE = 0.28;
 
 type Props = {
   mobileRevealActive?: boolean;
+  autoRevealTrigger?: boolean;
   onRevealed?: () => void;
 };
 
-export function HeroBackground({ mobileRevealActive = false, onRevealed }: Props = {}) {
+export function HeroBackground({
+  mobileRevealActive = false,
+  autoRevealTrigger = false,
+  onRevealed,
+}: Props = {}) {
   const bgCanvasRef = useRef<HTMLCanvasElement>(null);
   const helmetCanvasRef = useRef<HTMLCanvasElement>(null);
   /* Props espelhadas em refs para que o useEffect principal (que roda uma
    * unica vez) leia sempre o valor mais recente sem remontar o canvas. */
   const mobileRevealRef = useRef(mobileRevealActive);
+  const autoRevealTriggerRef = useRef(autoRevealTrigger);
   const onRevealedRef = useRef(onRevealed);
   useEffect(() => { mobileRevealRef.current = mobileRevealActive; }, [mobileRevealActive]);
+  useEffect(() => { autoRevealTriggerRef.current = autoRevealTrigger; }, [autoRevealTrigger]);
   useEffect(() => { onRevealedRef.current = onRevealed; }, [onRevealed]);
 
   useEffect(() => {
@@ -326,6 +333,12 @@ export function HeroBackground({ mobileRevealActive = false, onRevealed }: Props
     const AUTO_REVEAL_THRESHOLD = 360;
     let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
+    /* ---- auto-reveal anim (usuario saiu do hero ou desistiu via botao) ---- */
+    let autoRevealing = false;
+    let lastAutoTrigger = false;
+    let autoRevealAnimFrames = 0;
+    const AUTO_REVEAL_ANIM_TOTAL = 12; // ~400ms @ 30fps
+
     const onPointerMove = (e: PointerEvent) => {
       const r = container?.getBoundingClientRect();
       targetMouse.x = r ? e.clientX - r.left : e.clientX;
@@ -389,6 +402,43 @@ export function HeroBackground({ mobileRevealActive = false, onRevealed }: Props
 
       // Render background
       bgRenderer.render(bgScene, bgCamera);
+
+      /* Auto-reveal: detecta rising edge do trigger e anima mascara ate branco
+       * total. Durante a anim, desabilita o brushing do usuario pra nao
+       * interferir. Quando acaba, dispara onRevealed pra o parent transicionar. */
+      const currentAutoTrigger = autoRevealTriggerRef.current;
+      if (currentAutoTrigger && !lastAutoTrigger && !helmetFullyRevealed) {
+        autoRevealing = true;
+        autoRevealAnimFrames = 0;
+      }
+      lastAutoTrigger = currentAutoTrigger;
+
+      if (autoRevealing) {
+        autoRevealAnimFrames++;
+        // Acumula semi-transparente branco por frame — converge pra branco em ~12 frames
+        helmetMaskCtx.save();
+        helmetMaskCtx.globalAlpha = 0.22;
+        helmetMaskCtx.fillStyle = "#fff";
+        helmetMaskCtx.fillRect(0, 0, helmetMaskCanvas.width, helmetMaskCanvas.height);
+        helmetMaskCtx.restore();
+        helmetMaskTexture.needsUpdate = true;
+
+        if (autoRevealAnimFrames >= AUTO_REVEAL_ANIM_TOTAL) {
+          helmetMaskCtx.fillStyle = "#fff";
+          helmetMaskCtx.fillRect(0, 0, helmetMaskCanvas.width, helmetMaskCanvas.height);
+          helmetMaskTexture.needsUpdate = true;
+          helmetFullyRevealed = true;
+          autoRevealing = false;
+          container?.classList.add("helmet-revealed");
+          onRevealedRef.current?.();
+        }
+
+        // Render capacete e sai — pula brushing
+        if (helmetQuad && hRenderer && hScene && hCamera) {
+          hRenderer.render(hScene, hCamera);
+        }
+        return;
+      }
 
       /* Capacete: WebGL sempre renderiza (em desktop e mobile). O
        * brushing da mascara so acontece no desktop (sempre) ou no mobile

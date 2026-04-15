@@ -6,7 +6,7 @@ import { CreatureCursor } from "./CreatureCursor";
 import { HeroBackground } from "./HeroBackground";
 import { useViewport } from "@/hooks/useViewport";
 
-type RevealState = "idle" | "locked" | "revealed";
+type RevealState = "idle" | "locked" | "auto-revealing" | "revealed";
 
 export function HeroCursorReveal() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -16,11 +16,11 @@ export function HeroCursorReveal() {
   const viewport = useViewport();
   const isDesktop = viewport === "desktop";
 
-  /* Scroll lock no <body> quando revealState === "locked".
+  /* Scroll lock no <body> quando revealState === "locked" ou "auto-revealing".
    * iOS Safari nao respeita overflow:hidden direito, entao usamos o truque
    * do position:fixed salvando/restaurando scrollY — o unico jeito confiavel. */
   useEffect(() => {
-    if (revealState !== "locked") return;
+    if (revealState !== "locked" && revealState !== "auto-revealing") return;
     const scrollY = window.scrollY;
     const body = document.body;
     const prev = {
@@ -51,12 +51,39 @@ export function HeroCursorReveal() {
   }, [revealState]);
 
   const handleTapLock = () => {
-    setRevealState((s) => (s === "idle" ? "locked" : "idle"));
+    /* idle → locked (usuario inicia reveal por toque)
+     * locked → auto-revealing (usuario desiste, completa o capacete automaticamente) */
+    setRevealState((s) => {
+      if (s === "idle") return "locked";
+      if (s === "locked") return "auto-revealing";
+      return s;
+    });
   };
 
   const handleRevealed = useCallback(() => {
     setRevealState("revealed");
   }, []);
+
+  /* Auto-reveal quando o hero sai do viewport sem ter sido revelado.
+   * Dispara ao cruzar 50% de visibilidade — o scroll lock aplicado pela
+   * transicao para "auto-revealing" congela o scroll do usuario durante a
+   * animacao. Quando acaba, state vira "revealed" e o scroll destrava. */
+  useEffect(() => {
+    if (isDesktop) return;
+    if (revealState !== "idle") return;
+    const el = containerRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry && entry.intersectionRatio < 0.5) {
+          setRevealState("auto-revealing");
+        }
+      },
+      { threshold: [0.5] }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isDesktop, revealState]);
 
   return (
     <section
@@ -66,6 +93,7 @@ export function HeroCursorReveal() {
     >
       <HeroBackground
         mobileRevealActive={revealState === "locked"}
+        autoRevealTrigger={revealState === "auto-revealing"}
         onRevealed={handleRevealed}
       />
 
@@ -110,7 +138,7 @@ export function HeroCursorReveal() {
         />
       )}
 
-      {!isDesktop && revealState !== "revealed" && (
+      {!isDesktop && revealState !== "revealed" && revealState !== "auto-revealing" && (
         <button
           type="button"
           className={`hero-tap-lock${revealState === "locked" ? " is-locked" : ""}`}
