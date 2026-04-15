@@ -5,13 +5,20 @@ import { useEffect, useRef } from "react";
 const ROWS = 9;
 const PARTICLE_COUNT = ROWS * ROWS;
 
-export function CreatureCursor() {
+type Props = {
+  /** Ativa a versao mobile: menor, oscilando horizontalmente sobre o capacete. */
+  mobile?: boolean;
+};
+
+export function CreatureCursor({ mobile = false }: Props = {}) {
   const creatureRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const creatureEl = creatureRef.current;
     if (!creatureEl) return;
-    if (window.matchMedia("(pointer: coarse)").matches) return;
+    // Desktop: pula em telas touch (pointer coarse). Mobile: habilitado
+    // explicitamente pelo prop — serve como hint visual de onde tocar.
+    if (!mobile && window.matchMedia("(pointer: coarse)").matches) return;
 
     const container = creatureEl.closest(".hero-cursor-reveal") as HTMLElement | null;
     let destroyed = false;
@@ -30,19 +37,25 @@ export function CreatureCursor() {
       };
 
       const viewport = getCenter();
-      // Começa no canto superior direito (longe do capacete)
+      // Mobile: trava Y sobre o capacete (~25% acima do centro). Desktop: centro.
+      const targetY = mobile ? -viewport.h * 0.25 : 0;
+      // Comeca fora do capacete
       const cursor = { x: viewport.w * 0.9, y: -viewport.h * 0.9 };
       const grid: [number, number] = [ROWS, ROWS];
       const from = "center" as const;
 
-      const scaleStagger = stagger([2, 5], { ease: "inQuad", grid, from });
+      // Mobile: escala e tamanho menores pra hint discreto, nao invasivo
+      const sizeEm = mobile ? 5 : 10;
+      const scaleStagger = mobile
+        ? stagger([1.2, 3], { ease: "inQuad", grid, from })
+        : stagger([2, 5], { ease: "inQuad", grid, from });
       const opacityStagger = stagger([1, 0.1], { grid, from });
 
       const particleEls = creatureEl.querySelectorAll<HTMLDivElement>(":scope > div");
 
       utils.set(creatureEl, {
-        width: ROWS * 10 + "em",
-        height: ROWS * 10 + "em",
+        width: ROWS * sizeEm + "em",
+        height: ROWS * sizeEm + "em",
       });
 
       utils.set(particleEls, {
@@ -104,31 +117,38 @@ export function CreatureCursor() {
         },
       });
 
-      // Primeiro: anima o cursor do canto superior direito até o centro (delay inicial)
-      const INTRO_DELAY = 5000; // 5s mostrando só a foto do piloto
+      // Primeiro: anima o cursor do canto superior direito até a posicao alvo
+      const INTRO_DELAY = mobile ? 800 : 5000;
+      const INTRO_DURATION = mobile ? 1100 : 2500;
 
       const introMove = createTimeline({ autoplay: true })
         .add(cursor, {
           x: 0,
-          y: 0,
-          duration: 2500,
+          y: targetY,
+          duration: INTRO_DURATION,
           ease: "inOutQuad",
           delay: INTRO_DELAY,
         } as Parameters<typeof animate>[1]);
 
-      // Depois: movimento automático contínuo (começa após a intro)
+      // Depois: movimento automático (mobile so horizontal, desktop x+y)
       const autoMove = createTimeline({ autoplay: false })
         .add(cursor, {
-          x: [-viewport.w * 0.45, viewport.w * 0.45],
-          modifier: (x: number) => x + Math.sin(mainLoop.currentTime * 0.0005) * viewport.w * 0.5,
-          duration: 5000,
-          ease: "inOutExpo",
+          x: mobile
+            ? [-viewport.w * 0.28, viewport.w * 0.28]
+            : [-viewport.w * 0.45, viewport.w * 0.45],
+          modifier: mobile
+            ? undefined
+            : (x: number) => x + Math.sin(mainLoop.currentTime * 0.0005) * viewport.w * 0.5,
+          duration: mobile ? 2400 : 5000,
+          ease: mobile ? "inOutSine" : "inOutExpo",
           alternate: true,
           loop: true,
           onBegin: pulse,
           onLoop: pulse,
-        } as Parameters<typeof animate>[1], 0)
-        .add(cursor, {
+        } as Parameters<typeof animate>[1], 0);
+
+      if (!mobile) {
+        autoMove.add(cursor, {
           y: [-viewport.h * 0.45, viewport.h * 0.45],
           modifier: (y: number) => y + Math.cos(mainLoop.currentTime * 0.00009) * viewport.h * 0.5,
           duration: 2000,
@@ -136,6 +156,7 @@ export function CreatureCursor() {
           alternate: true,
           loop: true,
         } as Parameters<typeof animate>[1], 0);
+      }
 
       // Inicia o autoMove só depois da intro terminar
       introMove.then(() => autoMove.play());

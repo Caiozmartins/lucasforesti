@@ -137,6 +137,11 @@ export function HeroCursorReveal() {
 
       {isDesktop && <CreatureCursor />}
 
+      {/* Mobile: hint visual enquanto usuario nao revela — cursor oscila
+       * sobre o capacete pra demonstrar onde arrastar o dedo. Some assim
+       * que o state deixar de ser "locked". */}
+      {!isDesktop && revealState === "locked" && <CreatureCursor mobile />}
+
       {isDesktop && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
