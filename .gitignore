@@ -29,5 +29,8 @@ Thumbs.db
 .vscode
 .idea
 
+# Cache
+node-compile-cache
+
 # Claude Code
 .claude

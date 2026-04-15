@@ -165,23 +165,6 @@ export function SubheaderSection() {
         className="subheader-bg-canvas"
         aria-hidden
       />
-      <div className="subheader-content">
-        {/*
-         * O SVG original tem viewBox 1440x810 (16:9) com o capacete/corpo
-         * ocupando só um retangulo pequeno no centro (x≈605-834, y≈160-650).
-         * Aqui crio um SVG wrapper com um viewBox apertado em volta dessa
-         * area, embedando o arquivo via <image>. Resultado: o helmet/corpo
-         * fica grande e enquadrado, sem o white space inutil.
-         */}
-        <svg
-          className="subheader-image"
-          viewBox="575 130 290 550"
-          preserveAspectRatio="xMidYMid meet"
-          aria-label="Subcabecalho Lucas Foresti"
-        >
-          <image href="/images/subheader.svg" width="1440" height="810" />
-        </svg>
-      </div>
     </section>
   );
 }

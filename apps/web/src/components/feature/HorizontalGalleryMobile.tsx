@@ -137,13 +137,6 @@ export function HorizontalGalleryMobile() {
         );
       })}
 
-      <div className="hg-mobile__statement hg-mobile__item">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/images/Group 12.svg"
-          alt="Manifesto tipografico Lucas Foresti"
-        />
-      </div>
     </section>
   );
 }

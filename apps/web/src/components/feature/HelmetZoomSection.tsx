@@ -7,41 +7,7 @@ import { HeroCursorReveal } from "./HeroCursorReveal";
 
 gsap.registerPlugin(ScrollTrigger);
 
-// Same constants as HeroBackground — keep in sync
-const SRC_IMG_AR = 1792.5 / 1344;
-const FACE_NX = 0.23684;
-const FACE_NSIZE = 0.5409;
-const FRAME_SCALE = 0.95;
-const FRAME_TRANSLATE_VH = 0.10;
-const MOBILE_FRAME_SCALE = 1;
-const MOBILE_FRAME_TRANSLATE_VH = 0.18;
-const MOBILE_BREAKPOINT_PX = 1024;
-
-function isMobileLayout() {
-  if (typeof window === "undefined") return false;
-  return window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT_PX}px)`).matches;
-}
-
-function computeHelmetPlacement(containerW: number, containerH: number) {
-  const contAR = containerW / containerH;
-  const coverByHeight = contAR <= SRC_IMG_AR;
-  const coverW = coverByHeight ? containerH * SRC_IMG_AR : containerW;
-  const coverOffsetX = (containerW - coverW) / 2;
-  const frameX = coverOffsetX + FACE_NX * coverW;
-  const frameSize = FACE_NSIZE * coverW;
-  // Critério segue o CSS (matchMedia) em vez de aspect ratio. Mantém JS
-  // alinhado com a media query do globals.css.
-  const useMobile = isMobileLayout();
-  const scale = useMobile ? MOBILE_FRAME_SCALE : FRAME_SCALE;
-  const translateVh = useMobile ? MOBILE_FRAME_TRANSLATE_VH : FRAME_TRANSLATE_VH;
-  const cx = containerW / 2;
-  const cy = containerH / 2;
-  return {
-    x: cx + (frameX - cx) * scale,
-    y: cy - cy * scale + containerH * translateVh,
-    size: frameSize * scale,
-  };
-}
+import { computeHelmetPlacement } from "@/utils/helmetPlacement";
 
 export function HelmetZoomSection() {
   const scrollRef = useRef<HTMLDivElement>(null);

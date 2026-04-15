@@ -184,66 +184,11 @@ const HELMET_FS = `
   }
 `;
 
+import { computeHelmetPlacement, isMobileLayout } from "@/utils/helmetPlacement";
+
 /* ---------- constantes ---------- */
 const REVEAL_RADIUS_BASE = 120;
 const REF_W = 1440;
-
-// Source image (3.svg) intrinsic aspect ratio
-const SRC_IMG_AR = 1792.5 / 1344;
-
-// Face position in source image (normalized 0–1)
-const FACE_NX = 0.23684;
-const FACE_NSIZE = 0.5409;
-
-// CSS transform on .hero-bg-frame, per breakpoint:
-//   desktop: translateY(10vh) scale(0.95)
-//   mobile (≤1024px): translateY(18vh)  ← no scale, "Lando full-bleed"
-// Keep these in sync with the .hero-bg-frame rules in globals.css.
-// IMPORTANT: o criterio aqui DEVE ser o mesmo do CSS @media (max-width).
-// Antes usavamos aspect-ratio (coverByHeight), o que causava divergencia
-// entre 769-1024px (iPad) onde JS achava "mobile" mas CSS aplicava desktop.
-const FRAME_SCALE = 0.95;
-const FRAME_TRANSLATE_VH = 0.10;
-const MOBILE_FRAME_SCALE = 1;
-const MOBILE_FRAME_TRANSLATE_VH = 0.18;
-const MOBILE_BREAKPOINT_PX = 1024;
-
-function isMobileLayout() {
-  if (typeof window === "undefined") return false;
-  return window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT_PX}px)`).matches;
-}
-
-function computeHelmetPlacement(containerW: number, containerH: number) {
-  // object-fit: cover picks the larger scale.
-  const contAR = containerW / containerH;
-  const coverByHeight = contAR <= SRC_IMG_AR;
-  const coverW = coverByHeight ? containerH * SRC_IMG_AR : containerW;
-
-  // object-position is `center top` on both breakpoints. The face/visor box
-  // is horizontally centered in the source image (FACE_NX is the LEFT edge:
-  // 0.237 + FACE_NSIZE/2 ≈ 0.507), so center alignment already lands the
-  // visor at the horizontal screen center.
-  const coverOffsetX = (containerW - coverW) / 2;
-
-  // Position in frame coordinates (before CSS transform).
-  const frameX = coverOffsetX + FACE_NX * coverW;
-  const frameSize = FACE_NSIZE * coverW;
-
-  // Critério agora segue o CSS (matchMedia), nao aspect ratio.
-  const useMobile = isMobileLayout();
-  const scale = useMobile ? MOBILE_FRAME_SCALE : FRAME_SCALE;
-  const translateVh = useMobile ? MOBILE_FRAME_TRANSLATE_VH : FRAME_TRANSLATE_VH;
-
-  // Apply CSS transform: scale from center, then translateY.
-  const cx = containerW / 2;
-  const cy = containerH / 2;
-
-  return {
-    x: cx + (frameX - cx) * scale,
-    y: cy - cy * scale + containerH * translateVh,
-    size: frameSize * scale,
-  };
-}
 
 export function HeroBackground() {
   const bgCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -291,7 +236,7 @@ export function HeroBackground() {
     const bgScene = new THREE.Scene();
     const bgCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-    const bgRenderer = new THREE.WebGLRenderer({ canvas: bgCanvas, antialias: true });
+    const bgRenderer = new THREE.WebGLRenderer({ canvas: bgCanvas, antialias: false });
     bgRenderer.setPixelRatio(Math.min(window.devicePixelRatio, PIXEL_RATIO_CAP));
     bgRenderer.setSize(initW, initH, false);
 
@@ -311,83 +256,59 @@ export function HeroBackground() {
     const bgQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgMaterial);
     bgScene.add(bgQuad);
 
-    /* ======== RENDERER 2: Capacete (z-index 2) ======== */
-    const hRenderer = new THREE.WebGLRenderer({ canvas: helmetCanvas, alpha: true, antialias: true });
-    hRenderer.setPixelRatio(Math.min(window.devicePixelRatio, PIXEL_RATIO_CAP));
-    hRenderer.setSize(initW, initH, false);
-
-    const hScene = new THREE.Scene();
-    const hCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-
+    /* ======== RENDERER 2: Capacete (z-index 2) — desktop only ======== */
+    let hRenderer: THREE.WebGLRenderer | null = null;
+    let hScene: THREE.Scene | null = null;
+    let hCamera: THREE.OrthographicCamera | null = null;
     let helmetMaterial: THREE.ShaderMaterial | null = null;
     let helmetQuad: THREE.Mesh | null = null;
     let helmetImgAspect = 1;
 
-    const loader = new THREE.TextureLoader();
-    loader.load("/images/1.png", (helmetTexture) => {
-      helmetTexture.minFilter = THREE.LinearFilter;
-      helmetTexture.magFilter = THREE.LinearFilter;
-      helmetTexture.colorSpace = THREE.SRGBColorSpace;
+    if (!isMobileViewport) {
+      hRenderer = new THREE.WebGLRenderer({ canvas: helmetCanvas, alpha: true, antialias: false });
+      hRenderer.setPixelRatio(Math.min(window.devicePixelRatio, PIXEL_RATIO_CAP));
+      hRenderer.setSize(initW, initH, false);
 
-      const img = helmetTexture.image as HTMLImageElement;
-      helmetImgAspect = img.naturalHeight / img.naturalWidth;
-      const { w, h } = getSize();
-      const hp = computeHelmetPlacement(w, h);
+      hScene = new THREE.Scene();
+      hCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-      helmetMaterial = new THREE.ShaderMaterial({
-        vertexShader: HELMET_VS,
-        fragmentShader: HELMET_FS,
-        uniforms: {
-          u_helmet: { value: helmetTexture },
-          u_mask: { value: helmetMaskTexture },
-          u_resolution: { value: new THREE.Vector2(w * hRenderer.getPixelRatio(), h * hRenderer.getPixelRatio()) },
-          u_helmetTopLeft: { value: new THREE.Vector2(hp.x * hRenderer.getPixelRatio(), hp.y * hRenderer.getPixelRatio()) },
-          u_helmetSize: { value: new THREE.Vector2(hp.size * hRenderer.getPixelRatio(), hp.size * helmetImgAspect * hRenderer.getPixelRatio()) },
-        },
-        transparent: true, depthWrite: false, depthTest: false,
+      const loader = new THREE.TextureLoader();
+      loader.load("/images/1.png", (helmetTexture) => {
+        helmetTexture.minFilter = THREE.LinearFilter;
+        helmetTexture.magFilter = THREE.LinearFilter;
+        helmetTexture.colorSpace = THREE.SRGBColorSpace;
+
+        const img = helmetTexture.image as HTMLImageElement;
+        helmetImgAspect = img.naturalHeight / img.naturalWidth;
+        const { w, h } = getSize();
+        const hp = computeHelmetPlacement(w, h);
+
+        helmetMaterial = new THREE.ShaderMaterial({
+          vertexShader: HELMET_VS,
+          fragmentShader: HELMET_FS,
+          uniforms: {
+            u_helmet: { value: helmetTexture },
+            u_mask: { value: helmetMaskTexture },
+            u_resolution: { value: new THREE.Vector2(w * hRenderer!.getPixelRatio(), h * hRenderer!.getPixelRatio()) },
+            u_helmetTopLeft: { value: new THREE.Vector2(hp.x * hRenderer!.getPixelRatio(), hp.y * hRenderer!.getPixelRatio()) },
+            u_helmetSize: { value: new THREE.Vector2(hp.size * hRenderer!.getPixelRatio(), hp.size * helmetImgAspect * hRenderer!.getPixelRatio()) },
+          },
+          transparent: true, depthWrite: false, depthTest: false,
+        });
+
+        helmetQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), helmetMaterial);
+        hScene!.add(helmetQuad);
       });
+    }
 
-      helmetQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), helmetMaterial);
-      hScene.add(helmetQuad);
-
-      // Auto-reveal mobile: simula um cursor varrendo a area do visor em
-      // espiral. Sem isso, no celular o capacete fica eternamente mascarado
-      // porque nao tem cursor nem CreatureCursor (display:none no mobile).
-      if (isMobileViewport) {
-        const startT = performance.now();
-        const SWEEP_DURATION = 1600;
-        const sweep = () => {
-          if (helmetFullyRevealed) return;
-          const now = performance.now();
-          const t = Math.min(1, (now - startT) / SWEEP_DURATION);
-          const { w: cw, h: ch } = getSize();
-          const hp2 = computeHelmetPlacement(cw, ch);
-          const hpH2 = hp2.size * helmetImgAspect;
-          // Espiral: comeca grande, fecha no centro do visor
-          const cx = hp2.x + hp2.size / 2;
-          const cy = hp2.y + hpH2 * 0.4;
-          const angle = t * Math.PI * 4;
-          const radius = (1 - t) * hp2.size * 0.45;
-          targetMouse.x = cx + Math.cos(angle) * radius;
-          targetMouse.y = cy + Math.sin(angle) * radius;
-          smoothMouse.x = targetMouse.x;
-          smoothMouse.y = targetMouse.y;
-          mouseInside = true;
-          autoMode = true;
-          if (t < 1) requestAnimationFrame(sweep);
-        };
-        requestAnimationFrame(sweep);
-      }
-    });
-
-    /* ---- mouse tracking ---- */
+    /* ---- mouse tracking (desktop only) ---- */
     const smoothMouse = { x: -9999, y: -9999 };
     const targetMouse = { x: -9999, y: -9999 };
     let mouseInside = false;
     let autoMode = true;
-    let helmetFullyRevealed = false;
+    let helmetFullyRevealed = isMobileViewport;
     let autoRevealFrames = 0;
-    const AUTO_REVEAL_THRESHOLD = 360; // ~6s at 60fps -> revela tudo
+    const AUTO_REVEAL_THRESHOLD = 360;
     let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
     const onPointerMove = (e: PointerEvent) => {
@@ -406,10 +327,6 @@ export function HeroBackground() {
       idleTimer = setTimeout(() => { autoMode = true; }, 1000);
     };
 
-    (container || window).addEventListener("pointermove", onPointerMove as EventListener);
-    (container || bgCanvas).addEventListener("pointerleave", onPointerLeave as EventListener);
-
-    // Touch support
     const onTouchMove = (e: TouchEvent) => {
       if (e.touches.length > 0) {
         const r = container?.getBoundingClientRect();
@@ -420,8 +337,12 @@ export function HeroBackground() {
     };
     const onTouchEnd = () => { mouseInside = false; };
 
-    (container || window).addEventListener("touchmove", onTouchMove as EventListener, { passive: true });
-    (container || window).addEventListener("touchend", onTouchEnd as EventListener);
+    if (!isMobileViewport) {
+      (container || window).addEventListener("pointermove", onPointerMove as EventListener);
+      (container || bgCanvas).addEventListener("pointerleave", onPointerLeave as EventListener);
+      (container || window).addEventListener("touchmove", onTouchMove as EventListener, { passive: true });
+      (container || window).addEventListener("touchend", onTouchEnd as EventListener);
+    }
 
     /* ---- visibility (pausa render quando fora do viewport) ---- */
     let visibleInViewport = true;
@@ -435,38 +356,15 @@ export function HeroBackground() {
 
     /* ---- animation ---- */
     let animId = 0;
+    let lastRender = 0;
+    const FRAME_INTERVAL = 1000 / 30; // 30 FPS cap
 
     const animate = (time: number) => {
       animId = requestAnimationFrame(animate);
 
-      // Pausa render quando o hero saiu do viewport — economiza GPU/bateria
-      // mobile. Continua atualizando uniforms para nao desalinhar quando voltar.
       if (!visibleInViewport) return;
-
-      const { w: cw, h: ch } = getSize();
-      const hp = computeHelmetPlacement(cw, ch);
-      const hpH = hp.size * helmetImgAspect;
-
-      // Auto-mode: lê posição do creature cursor
-      if (autoMode) {
-        const pos = (container as any)?.__creatureCursorPos;
-        if (pos) {
-          targetMouse.x = pos.x;
-          targetMouse.y = pos.y;
-          mouseInside = true;
-        }
-      }
-
-      // Smooth mouse
-      if (mouseInside) {
-        if (smoothMouse.x < -1000) {
-          smoothMouse.x = targetMouse.x;
-          smoothMouse.y = targetMouse.y;
-        } else {
-          smoothMouse.x += (targetMouse.x - smoothMouse.x) * 0.12;
-          smoothMouse.y += (targetMouse.y - smoothMouse.y) * 0.12;
-        }
-      }
+      if (time - lastRender < FRAME_INTERVAL) return;
+      lastRender = time;
 
       // Update background shader uniforms
       bgMaterial.uniforms.delta.value = time;
@@ -474,69 +372,93 @@ export function HeroBackground() {
       // Render background
       bgRenderer.render(bgScene, bgCamera);
 
-      // Após revelar totalmente, mantém a máscara branca sem mais lógica
-      if (!helmetFullyRevealed) {
-        // Acumula o trail tanto no auto-mode quanto no manual
-        if (mouseInside && smoothMouse.x > -1000) {
-          if (
-            smoothMouse.x >= hp.x && smoothMouse.x <= hp.x + hp.size &&
-            smoothMouse.y >= hp.y && smoothMouse.y <= hp.y + hpH
-          ) {
-            autoRevealFrames++;
-            const maskRadius = REVEAL_RADIUS_BASE * (cw / REF_W);
-            const grd = helmetMaskCtx.createRadialGradient(
-              smoothMouse.x, smoothMouse.y, 0,
-              smoothMouse.x, smoothMouse.y, maskRadius
-            );
-            grd.addColorStop(0, "rgba(255,255,255,1)");
-            grd.addColorStop(0.6, "rgba(255,255,255,0.6)");
-            grd.addColorStop(1, "rgba(255,255,255,0)");
-            helmetMaskCtx.fillStyle = grd;
-            helmetMaskCtx.fillRect(
-              smoothMouse.x - maskRadius, smoothMouse.y - maskRadius,
-              maskRadius * 2, maskRadius * 2
-            );
+      // Desktop only: helmet reveal logic
+      if (!isMobileViewport) {
+        const { w: cw, h: ch } = getSize();
+        const hp = computeHelmetPlacement(cw, ch);
+        const hpH = hp.size * helmetImgAspect;
+
+        // Auto-mode: lê posição do creature cursor
+        if (autoMode) {
+          const pos = (container as any)?.__creatureCursorPos;
+          if (pos) {
+            targetMouse.x = pos.x;
+            targetMouse.y = pos.y;
+            mouseInside = true;
           }
+        }
 
-          // Verifica cobertura real da máscara a cada 20 frames
-          if (autoRevealFrames % 20 === 0) {
-            const sx = Math.round(hp.x);
-            const sy = Math.round(hp.y);
-            const sw = Math.round(hp.size);
-            const sh = Math.round(hpH);
-            if (sw > 0 && sh > 0) {
-              const imgData = helmetMaskCtx.getImageData(sx, sy, sw, sh);
-              const px = imgData.data;
-              let bright = 0;
-              const step = 40 * 4;
-              let count = 0;
-              for (let i = 0; i < px.length; i += step) {
-                bright += px[i]!;
-                count++;
-              }
-              const avg = bright / (count || 1);
-              const coverage = avg / 255;
+        // Smooth mouse
+        if (mouseInside) {
+          if (smoothMouse.x < -1000) {
+            smoothMouse.x = targetMouse.x;
+            smoothMouse.y = targetMouse.y;
+          } else {
+            smoothMouse.x += (targetMouse.x - smoothMouse.x) * 0.12;
+            smoothMouse.y += (targetMouse.y - smoothMouse.y) * 0.12;
+          }
+        }
 
-              // Giphy aparece em 75%
-              if (coverage >= 0.75) {
-                container?.classList.add("helmet-revealed");
-              }
+        // Após revelar totalmente, mantém a máscara branca sem mais lógica
+        if (!helmetFullyRevealed) {
+          if (mouseInside && smoothMouse.x > -1000) {
+            if (
+              smoothMouse.x >= hp.x && smoothMouse.x <= hp.x + hp.size &&
+              smoothMouse.y >= hp.y && smoothMouse.y <= hp.y + hpH
+            ) {
+              autoRevealFrames++;
+              const maskRadius = REVEAL_RADIUS_BASE * (cw / REF_W);
+              const grd = helmetMaskCtx.createRadialGradient(
+                smoothMouse.x, smoothMouse.y, 0,
+                smoothMouse.x, smoothMouse.y, maskRadius
+              );
+              grd.addColorStop(0, "rgba(255,255,255,1)");
+              grd.addColorStop(0.6, "rgba(255,255,255,0.6)");
+              grd.addColorStop(1, "rgba(255,255,255,0)");
+              helmetMaskCtx.fillStyle = grd;
+              helmetMaskCtx.fillRect(
+                smoothMouse.x - maskRadius, smoothMouse.y - maskRadius,
+                maskRadius * 2, maskRadius * 2
+              );
+            }
 
-              // Revela tudo em 85%
-              if (coverage >= 0.85) {
-                helmetMaskCtx.fillStyle = "#fff";
-                helmetMaskCtx.fillRect(0, 0, helmetMaskCanvas.width, helmetMaskCanvas.height);
-                helmetFullyRevealed = true;
+            if (autoRevealFrames % 20 === 0) {
+              const sx = Math.round(hp.x);
+              const sy = Math.round(hp.y);
+              const sw = Math.round(hp.size);
+              const sh = Math.round(hpH);
+              if (sw > 0 && sh > 0) {
+                const imgData = helmetMaskCtx.getImageData(sx, sy, sw, sh);
+                const px = imgData.data;
+                let bright = 0;
+                const step = 40 * 4;
+                let count = 0;
+                for (let i = 0; i < px.length; i += step) {
+                  bright += px[i]!;
+                  count++;
+                }
+                const avg = bright / (count || 1);
+                const coverage = avg / 255;
+
+                if (coverage >= 0.75) {
+                  container?.classList.add("helmet-revealed");
+                }
+
+                if (coverage >= 0.85) {
+                  helmetMaskCtx.fillStyle = "#fff";
+                  helmetMaskCtx.fillRect(0, 0, helmetMaskCanvas.width, helmetMaskCanvas.height);
+                  helmetFullyRevealed = true;
+                }
               }
             }
           }
+          helmetMaskTexture.needsUpdate = true;
         }
-        helmetMaskTexture.needsUpdate = true;
-      }
 
-      // Render capacete
-      if (helmetQuad) {
-        hRenderer.render(hScene, hCamera);
+        // Render capacete
+        if (helmetQuad && hRenderer && hScene && hCamera) {
+          hRenderer.render(hScene, hCamera);
+        }
       }
     };
 
@@ -576,7 +498,7 @@ export function HeroBackground() {
       bgRenderer.setSize(w, h, false);
       bgMaterial.uniforms.resolution.value.set(w, h);
 
-      hRenderer.setSize(w, h, false);
+      hRenderer?.setSize(w, h, false);
       helmetMaskCanvas.width = w;
       helmetMaskCanvas.height = h;
       helmetMaskCtx.fillStyle = "#000";
@@ -585,7 +507,7 @@ export function HeroBackground() {
       helmetMaskCtx.drawImage(oldMaskCanvas, 0, 0, w, h);
       helmetMaskTexture.needsUpdate = true;
 
-      if (helmetMaterial) {
+      if (helmetMaterial && hRenderer) {
         const hDpr = hRenderer.getPixelRatio();
         const hp = computeHelmetPlacement(w, h);
         helmetMaterial.uniforms.u_resolution.value.set(w * hDpr, h * hDpr);
@@ -615,10 +537,12 @@ export function HeroBackground() {
       window.removeEventListener("resize", onWindowResize);
       resizeObserver?.disconnect();
       visObserver?.disconnect();
-      (container || window).removeEventListener("pointermove", onPointerMove as EventListener);
-      (container || bgCanvas).removeEventListener("pointerleave", onPointerLeave as EventListener);
-      (container || window).removeEventListener("touchmove", onTouchMove as EventListener);
-      (container || window).removeEventListener("touchend", onTouchEnd as EventListener);
+      if (!isMobileViewport) {
+        (container || window).removeEventListener("pointermove", onPointerMove as EventListener);
+        (container || bgCanvas).removeEventListener("pointerleave", onPointerLeave as EventListener);
+        (container || window).removeEventListener("touchmove", onTouchMove as EventListener);
+        (container || window).removeEventListener("touchend", onTouchEnd as EventListener);
+      }
       cancelAnimationFrame(animId);
       if (idleTimer) clearTimeout(idleTimer);
       if (container) container.style.cursor = "";
@@ -628,7 +552,7 @@ export function HeroBackground() {
       if (helmetQuad) helmetQuad.geometry.dispose();
       helmetMaskTexture.dispose();
       bgRenderer.dispose();
-      hRenderer.dispose();
+      hRenderer?.dispose();
     };
   }, []);
 

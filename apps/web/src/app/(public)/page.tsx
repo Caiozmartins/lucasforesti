@@ -9,9 +9,7 @@ import { useViewport } from "@/hooks/useViewport";
 
 export default function HomePage() {
   const viewport = useViewport();
-  // Tablet usa a galeria vertical: o GSAP ScrollTrigger pin do desktop tem
-  // jitter em touch devices, e a versao vertical eh mais legivel em iPad.
-  const useMobileGallery = viewport === "mobile" || viewport === "tablet";
+  const useMobileGallery = viewport === "mobile";
 
   // Defer mounting either gallery variant until we know the viewport.
   // Otherwise the desktop <HorizontalGallery> would mount briefly on every

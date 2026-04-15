@@ -1,14 +1,46 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { CreatureCursor } from "./CreatureCursor";
 import { HeroBackground } from "./HeroBackground";
+import { useViewport } from "@/hooks/useViewport";
+import { computeHelmetPlacement } from "@/utils/helmetPlacement";
 
 export function HeroCursorReveal() {
   const containerRef = useRef<HTMLDivElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
+  const helmetRef = useRef<HTMLImageElement>(null);
   const [isLoaded, setIsLoaded] = useState(false);
+  const viewport = useViewport();
+  const isDesktop = viewport === "desktop";
+
+  // Mobile: position 1.png statically over the face in 3.svg
+  useEffect(() => {
+    if (isDesktop) return;
+    const el = helmetRef.current;
+    const frame = bgRef.current;
+    if (!el || !frame) return;
+
+    const MOBILE_HELMET_SCALE = 0.92;
+    const update = () => {
+      const w = frame.offsetWidth;
+      const h = frame.offsetHeight;
+      const hp = computeHelmetPlacement(w, h);
+      const size = hp.size * MOBILE_HELMET_SCALE;
+      // Centraliza no ponto médio do rosto
+      const cx = hp.x + hp.size / 2;
+      const cy = hp.y + hp.size * 0.36;
+      el.style.left = `${cx - size / 2 - size * 0.021}px`;
+      el.style.top = `${cy - size / 2 - size * 0.145}px`;
+      el.style.width = `${size}px`;
+      el.style.display = "block";
+    };
+
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [isDesktop]);
 
   return (
     <section
@@ -18,12 +50,14 @@ export function HeroCursorReveal() {
     >
       <HeroBackground />
 
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/images/logoNomeAntigo.png"
-        alt="Lucas Foresti"
-        className="hero-logo"
-      />
+      {isDesktop && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src="/images/logoNomeAntigo.png"
+          alt="Lucas Foresti"
+          className="hero-logo"
+        />
+      )}
 
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
@@ -39,26 +73,39 @@ export function HeroCursorReveal() {
             alt="Lucas Foresti"
             fill
             priority
-            // sizes intentionally omitted: 3.svg is a vector asset, so the
-            // optimizer's srcset selection (which used to compute a 84vw
-            // bitmap variant on mobile) would yield a too-small intrinsic
-            // size that ignored object-fit: cover and left the WebGL noise
-            // canvas visible on the sides.
             unoptimized
             className="hero-bg-image"
             onLoad={() => setIsLoaded(true)}
           />
+          {/* Mobile: static helmet overlay (no WebGL) */}
+          {!isDesktop && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              ref={helmetRef}
+              src="/images/1.png"
+              alt=""
+              style={{
+                position: "absolute",
+                zIndex: 2,
+                height: "auto",
+                display: "none",
+                pointerEvents: "none",
+              }}
+            />
+          )}
         </div>
       </div>
 
-      <CreatureCursor />
+      {isDesktop && <CreatureCursor />}
 
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="https://media2.giphy.com/media/v1.Y2lkPTc5MGI3NjExMHNoMXd4bWtkMDBob2x3eTduOHl0eTdiM2NldzRobWNvaHhubTNncyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9cw/TouZohbMPgU66Xilmx/giphy.gif"
-        alt=""
-        className="hero-giphy"
-      />
+      {isDesktop && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src="https://media2.giphy.com/media/v1.Y2lkPTc5MGI3NjExMHNoMXd4bWtkMDBob2x3eTduOHl0eTdiM2NldzRobWNvaHhubTNncyZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9cw/TouZohbMPgU66Xilmx/giphy.gif"
+          alt=""
+          className="hero-giphy"
+        />
+      )}
     </section>
   );
 }
