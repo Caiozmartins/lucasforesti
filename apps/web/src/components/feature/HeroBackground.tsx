@@ -361,6 +361,10 @@ export function HeroBackground({
         targetMouse.x = r ? e.touches[0]!.clientX - r.left : e.touches[0]!.clientX;
         targetMouse.y = r ? e.touches[0]!.clientY - r.top : e.touches[0]!.clientY;
         mouseInside = true;
+        // Usuario tomou controle — pausa autoMode por 2s pra nao brigar com o creature
+        autoMode = false;
+        if (idleTimer) clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => { autoMode = true; }, 2000);
       }
     };
     const onTouchEnd = () => { mouseInside = false; };
@@ -450,8 +454,9 @@ export function HeroBackground({
         const hp = computeHelmetPlacement(cw, ch);
         const hpH = hp.size * helmetImgAspect;
 
-        // Auto-mode (creature cursor) so desktop — mobile e dedo-only
-        if (autoMode && !isMobileViewport) {
+        // Auto-mode (creature cursor) — ativo em desktop e tambem no mobile
+        // quando o usuario nao esta tocando. Serve de hint visual + reveal parcial.
+        if (autoMode) {
           const pos = (container as any)?.__creatureCursorPos;
           if (pos) {
             targetMouse.x = pos.x;

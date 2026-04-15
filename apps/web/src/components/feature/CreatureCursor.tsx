@@ -44,10 +44,10 @@ export function CreatureCursor({ mobile = false }: Props = {}) {
       const grid: [number, number] = [ROWS, ROWS];
       const from = "center" as const;
 
-      // Mobile: escala e tamanho menores pra hint discreto, nao invasivo
-      const sizeEm = mobile ? 5 : 10;
+      // Mobile: escala e tamanho bem menores pra hint discreto, nao invasivo
+      const sizeEm = mobile ? 2.4 : 10;
       const scaleStagger = mobile
-        ? stagger([1.2, 3], { ease: "inQuad", grid, from })
+        ? stagger([0.5, 1.4], { ease: "inQuad", grid, from })
         : stagger([2, 5], { ease: "inQuad", grid, from });
       const opacityStagger = stagger([1, 0.1], { grid, from });
 
