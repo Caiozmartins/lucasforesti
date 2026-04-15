@@ -26,6 +26,11 @@
 html {
   scroll-behavior: smooth;
   scrollbar-width: none;
+  /* Trava pan horizontal e pinch-zoom — só permite scroll vertical.
+   * Necessário pra que o toque-e-arrasta no capacete (mobile reveal)
+   * funcione sem que o browser roube o gesto pra mover a página. */
+  touch-action: pan-y;
+  overscroll-behavior: none;
 }
 
 html::-webkit-scrollbar {
@@ -39,6 +44,8 @@ body {
   color: var(--text);
   font-family: "Arial Narrow", "Segoe UI", sans-serif;
   overflow-x: hidden;
+  touch-action: pan-y;
+  overscroll-behavior: none;
 }
 
 body::before {
