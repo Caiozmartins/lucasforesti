@@ -53,8 +53,8 @@ export function CreatureCursor({ mobile = false }: Props = {}) {
       const particleEls = creatureEl.querySelectorAll<HTMLDivElement>(":scope > div");
 
       utils.set(creatureEl, {
-        width: mobile ? "180px" : ROWS * 10 + "em",
-        height: mobile ? "180px" : ROWS * 10 + "em",
+        width: mobile ? "250px" : ROWS * 10 + "em",
+        height: mobile ? "250px" : ROWS * 10 + "em",
       });
 
       utils.set(particleEls, {
