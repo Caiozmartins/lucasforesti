@@ -46,15 +46,18 @@ export function CreatureCursor({ mobile = false }: Props = {}) {
 
       // Mobile: escala e tamanho bem menores pra hint discreto, nao invasivo
       const scaleStagger = mobile
-        ? stagger([0.15, 0.5], { ease: "inQuad", grid, from })
+        ? stagger([0.1, 0.35], { ease: "inQuad", grid, from })
         : stagger([2, 5], { ease: "inQuad", grid, from });
       const opacityStagger = stagger([1, 0.1], { grid, from });
 
       const particleEls = creatureEl.querySelectorAll<HTMLDivElement>(":scope > div");
 
       utils.set(creatureEl, {
-        width: mobile ? "250px" : ROWS * 10 + "em",
-        height: mobile ? "250px" : ROWS * 10 + "em",
+        width: mobile ? "80px" : ROWS * 10 + "em",
+        height: mobile ? "80px" : ROWS * 10 + "em",
+        /* Reduz o font-size base da CSS (0.2vh → 0.06vh) — encolhe todas
+         * as particulas e margens proporcionalmente, ja que a CSS usa em. */
+        ...(mobile ? { fontSize: "0.06vh" } : {}),
       });
 
       utils.set(particleEls, {
