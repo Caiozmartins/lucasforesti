@@ -119,49 +119,75 @@ export function CreatureCursor({ mobile = false }: Props = {}) {
         },
       });
 
-      // Primeiro: anima o cursor do canto superior direito até a posicao alvo
       const INTRO_DELAY = mobile ? 800 : 5000;
       const INTRO_DURATION = mobile ? 1100 : 2500;
 
-      const introMove = createTimeline({ autoplay: true })
-        .add(cursor, {
-          x: 0,
-          y: targetY,
-          duration: INTRO_DURATION,
-          ease: "inOutQuad",
-          delay: INTRO_DELAY,
-        } as Parameters<typeof animate>[1]);
+      /* Intro: desktop faz swoop do canto pro centro. Mobile nao tem intro
+       * visual — o primeiro pass do autoMove ja traz o creature pra tela.
+       * O delay inicial e implementado inline no 1o tween do mobile. */
+      const introMove = mobile
+        ? null
+        : createTimeline({ autoplay: true }).add(cursor, {
+            x: 0,
+            y: targetY,
+            duration: INTRO_DURATION,
+            ease: "inOutQuad",
+            delay: INTRO_DELAY,
+          } as Parameters<typeof animate>[1]);
 
-      // Depois: movimento automático (mobile so horizontal, desktop x+y)
-      const autoMove = createTimeline({ autoplay: false })
-        .add(cursor, {
-          x: mobile
-            ? [-viewport.w * 0.15, viewport.w * 0.15]
-            : [-viewport.w * 0.45, viewport.w * 0.45],
-          modifier: mobile
-            ? undefined
-            : (x: number) => x + Math.sin(mainLoop.currentTime * 0.0005) * viewport.w * 0.5,
-          duration: mobile ? 2400 : 5000,
-          ease: mobile ? "inOutSine" : "inOutExpo",
-          alternate: true,
-          loop: true,
-          onBegin: pulse,
-          onLoop: pulse,
-        } as Parameters<typeof animate>[1], 0);
+      /* Movimento automatico:
+       * - Desktop: oscilacao xy usando sin/cos com alternate+loop
+       * - Mobile: 2 passes sequenciais em loop — (1) direita→esquerda na
+       *   altura do capacete, (2) inferior-esquerdo→superior-direito diagonal.
+       *   Off-screen por fora pra o creature "entrar" e "sair" da tela. */
+      const autoMove = createTimeline({ autoplay: false, loop: mobile ? true : false });
 
-      if (!mobile) {
-        autoMove.add(cursor, {
-          y: [-viewport.h * 0.45, viewport.h * 0.45],
-          modifier: (y: number) => y + Math.cos(mainLoop.currentTime * 0.00009) * viewport.h * 0.5,
-          duration: 2000,
-          ease: "inOutQuad",
-          alternate: true,
-          loop: true,
-        } as Parameters<typeof animate>[1], 0);
+      if (mobile) {
+        autoMove
+          .add(cursor, {
+            x: [viewport.w * 1.3, -viewport.w * 1.3],
+            y: targetY,
+            duration: 2200,
+            ease: "linear",
+            delay: INTRO_DELAY,
+            onBegin: pulse,
+          } as Parameters<typeof animate>[1])
+          .add(cursor, {
+            x: [-viewport.w * 1.3, viewport.w * 1.3],
+            y: [viewport.h * 1.3, -viewport.h * 1.3],
+            duration: 2200,
+            ease: "linear",
+            onBegin: pulse,
+          } as Parameters<typeof animate>[1]);
+      } else {
+        autoMove
+          .add(cursor, {
+            x: [-viewport.w * 0.45, viewport.w * 0.45],
+            modifier: (x: number) => x + Math.sin(mainLoop.currentTime * 0.0005) * viewport.w * 0.5,
+            duration: 5000,
+            ease: "inOutExpo",
+            alternate: true,
+            loop: true,
+            onBegin: pulse,
+            onLoop: pulse,
+          } as Parameters<typeof animate>[1], 0)
+          .add(cursor, {
+            y: [-viewport.h * 0.45, viewport.h * 0.45],
+            modifier: (y: number) => y + Math.cos(mainLoop.currentTime * 0.00009) * viewport.h * 0.5,
+            duration: 2000,
+            ease: "inOutQuad",
+            alternate: true,
+            loop: true,
+          } as Parameters<typeof animate>[1], 0);
       }
 
-      // Inicia o autoMove só depois da intro terminar
-      introMove.then(() => autoMove.play());
+      // Desktop: espera a intro terminar pra iniciar autoMove.
+      // Mobile: sem intro — o 1o tween do autoMove ja tem delay = INTRO_DELAY.
+      if (introMove) {
+        introMove.then(() => autoMove.play());
+      } else {
+        autoMove.play();
+      }
 
       const manualMovementTimeout = createTimer({
         duration: 1500,
@@ -190,7 +216,7 @@ export function CreatureCursor({ mobile = false }: Props = {}) {
         target.removeEventListener("mousemove", followPointer as EventListener);
         target.removeEventListener("touchmove", followPointer as EventListener);
         mainLoop.pause();
-        introMove.pause();
+        introMove?.pause();
         autoMove.pause();
         manualMovementTimeout.pause();
       };
