@@ -50,9 +50,17 @@ export function HeroCursorReveal() {
     };
   }, [revealState]);
 
+  /* Mobile: entra direto em "locked" ao carregar a pagina — forca o usuario
+   * a revelar o capacete com o dedo (ou pular via botao). Desktop fica em
+   * "idle" porque tem a UX do cursor reveal com o creature cursor. */
+  useEffect(() => {
+    if (isDesktop) return;
+    setRevealState((s) => (s === "idle" ? "locked" : s));
+  }, [isDesktop]);
+
   const handleTapLock = () => {
-    /* idle → locked (usuario inicia reveal por toque)
-     * locked → auto-revealing (usuario desiste, completa o capacete automaticamente) */
+    /* No mobile o estado inicial ja e "locked", entao o tap sempre leva pro
+     * auto-revealing (pular a animacao). No desktop mantem a semantica antiga. */
     setRevealState((s) => {
       if (s === "idle") return "locked";
       if (s === "locked") return "auto-revealing";
