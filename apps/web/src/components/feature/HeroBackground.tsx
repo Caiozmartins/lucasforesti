@@ -189,6 +189,12 @@ import { computeHelmetPlacement, isMobileLayout } from "@/utils/helmetPlacement"
 /* ---------- constantes ---------- */
 const REVEAL_RADIUS_BASE = 120;
 const REF_W = 1440;
+/* Mobile: dedo e maior/menos preciso que cursor, entao brush maior em px
+ * absolutos (sem escalar com largura) e lerp mais rapido pro traco colar
+ * no dedo em vez de arrastar atras. */
+const REVEAL_RADIUS_MOBILE_PX = 95;
+const SMOOTH_LERP_DESKTOP = 0.12;
+const SMOOTH_LERP_MOBILE = 0.28;
 
 type Props = {
   mobileRevealActive?: boolean;
@@ -404,14 +410,15 @@ export function HeroBackground({ mobileRevealActive = false, onRevealed }: Props
           }
         }
 
-        // Smooth mouse
+        // Smooth mouse (lerp mais rapido no mobile pro brush colar no dedo)
+        const smoothLerp = isMobileViewport ? SMOOTH_LERP_MOBILE : SMOOTH_LERP_DESKTOP;
         if (mouseInside) {
           if (smoothMouse.x < -1000) {
             smoothMouse.x = targetMouse.x;
             smoothMouse.y = targetMouse.y;
           } else {
-            smoothMouse.x += (targetMouse.x - smoothMouse.x) * 0.12;
-            smoothMouse.y += (targetMouse.y - smoothMouse.y) * 0.12;
+            smoothMouse.x += (targetMouse.x - smoothMouse.x) * smoothLerp;
+            smoothMouse.y += (targetMouse.y - smoothMouse.y) * smoothLerp;
           }
         }
 
@@ -423,7 +430,9 @@ export function HeroBackground({ mobileRevealActive = false, onRevealed }: Props
               smoothMouse.y >= hp.y && smoothMouse.y <= hp.y + hpH
             ) {
               autoRevealFrames++;
-              const maskRadius = REVEAL_RADIUS_BASE * (cw / REF_W);
+              const maskRadius = isMobileViewport
+                ? REVEAL_RADIUS_MOBILE_PX
+                : REVEAL_RADIUS_BASE * (cw / REF_W);
               const grd = helmetMaskCtx.createRadialGradient(
                 smoothMouse.x, smoothMouse.y, 0,
                 smoothMouse.x, smoothMouse.y, maskRadius
