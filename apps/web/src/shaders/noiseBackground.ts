@@ -44,7 +44,7 @@ export const BG_FS = `
     return 2.2*mix(n_yz.x,n_yz.y,fade_xyz.x);
   }
   uniform float u_blueAmount;
-  vec3 bgColor=vec3(250.0,248.0,244.0)/255.0;
+  vec3 bgColor=vec3(0.0,0.0,0.0)/255.0;
   vec3 lineColor=vec3(100.0,100.0,100.0)/255.0;
   vec3 blueTop=vec3(27.0,51.0,102.0)/255.0;
   vec3 blueBottom=vec3(58.0,90.0,138.0)/255.0;

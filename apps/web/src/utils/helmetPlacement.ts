@@ -19,6 +19,13 @@ export const MOBILE_FRAME_SCALE = 1;
 export const MOBILE_FRAME_TRANSLATE_VH = 0.18;
 export const MOBILE_BREAKPOINT_PX = 1024;
 
+// object-position X of the pilot image (.hero-bg-image) within .hero-bg-frame.
+// 0.5 = center (default). Values >0.5 shift the visible crop to the right,
+// which moves the pilot visually to the LEFT on screen (and vice versa).
+// Keep in sync with the `object-position` CSS in globals.css.
+export const OBJECT_POSITION_X = 0.5;
+export const MOBILE_OBJECT_POSITION_X = 0.515;
+
 export function isMobileLayout() {
   if (typeof window === "undefined") return false;
   return window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT_PX}px)`).matches;
@@ -28,10 +35,11 @@ export function computeHelmetPlacement(containerW: number, containerH: number) {
   const contAR = containerW / containerH;
   const coverByHeight = contAR <= SRC_IMG_AR;
   const coverW = coverByHeight ? containerH * SRC_IMG_AR : containerW;
-  const coverOffsetX = (containerW - coverW) / 2;
+  const useMobile = isMobileLayout();
+  const objectPositionX = useMobile ? MOBILE_OBJECT_POSITION_X : OBJECT_POSITION_X;
+  const coverOffsetX = (containerW - coverW) * objectPositionX;
   const frameX = coverOffsetX + FACE_NX * coverW;
   const frameSize = FACE_NSIZE * coverW;
-  const useMobile = isMobileLayout();
   const scale = useMobile ? MOBILE_FRAME_SCALE : FRAME_SCALE;
   const translateVh = useMobile ? MOBILE_FRAME_TRANSLATE_VH : FRAME_TRANSLATE_VH;
   const cx = containerW / 2;

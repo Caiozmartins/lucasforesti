@@ -185,7 +185,9 @@ export function HorizontalGallery() {
             {/* Col 3 — stacked (trigger point para o background voltar do azul) */}
             <div className="hg-col" ref={col3Ref}>
               <GalleryItem img={galleryImages[3]} />
-              <GalleryItem img={galleryImages[4]} />
+              <div style={{ marginLeft: "60px" }}>
+                <GalleryItem img={galleryImages[4]} />
+              </div>
             </div>
 
             <div className="hg-spacer" aria-hidden />
@@ -216,15 +218,17 @@ export function HorizontalGallery() {
 function GalleryItem({ img }: { img: GalleryImage }) {
   return (
     <div className="hg-item" style={{ width: img.width }}>
-      {img.label ? <span className="hg-eyebrow">{img.label}</span> : null}
-      <div className="hg-img-w" style={{ height: img.height }}>
-        <Image
-          src={img.src}
-          alt={img.label || ""}
-          fill
-          sizes="540px"
-          style={{ objectFit: "cover" }}
-        />
+      {img.label ? <span className="hg-eyebrow"><span className="hg-eyebrow-text">{img.label}</span></span> : null}
+      <div className="hg-img-outline" style={{ height: img.height }}>
+        <div className="hg-img-w" style={{ height: "100%" }}>
+          <Image
+            src={img.src}
+            alt={img.label || ""}
+            fill
+            sizes="540px"
+            style={{ objectFit: "cover" }}
+          />
+        </div>
       </div>
     </div>
   );
