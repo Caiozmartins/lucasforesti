@@ -60,3 +60,16 @@ When spawning subagents (Agent/Task tool), the routing block is automatically in
 | `ctx stats` | Call the `ctx_stats` MCP tool and display the full output verbatim |
 | `ctx doctor` | Call the `ctx_doctor` MCP tool, run the returned shell command, display as checklist |
 | `ctx upgrade` | Call the `ctx_upgrade` MCP tool, run the returned shell command, display as checklist |
+
+---
+
+# Especificações do projeto — LEITURA OBRIGATÓRIA
+
+Antes de alterar qualquer código deste repositório, leia **[SPECS.md](SPECS.md)**.
+Ele define: fluxo de branches (main/develop/feat), o padrão de variantes
+desktop/mobile (breakpoint 1024px, `useViewport`, montagem adiada), regras de
+performance WebGL, fonte única de dados da galeria e política de mídia
+(vídeos fora do git — ver `apps/web/public/MEDIA.md`).
+
+Toda mudança visual deve considerar as DUAS variantes (web e mobile) e passar
+pelo checklist da seção 7 do SPECS.md antes do PR.
