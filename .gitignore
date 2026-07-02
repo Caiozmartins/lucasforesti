@@ -34,3 +34,6 @@ node-compile-cache
 
 # Claude Code
 .claude
+
+# Local media (large videos are not versioned — see apps/web/public/MEDIA.md)
+apps/web/public/videos/
