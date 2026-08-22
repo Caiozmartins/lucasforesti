@@ -1,9 +1,13 @@
 {
   "name": "lucas-foresti",
   "private": true,
+  "packageManager": "pnpm@10.30.2",
   "scripts": {
     "dev": "pnpm --dir apps/web dev",
     "build": "pnpm --dir apps/web build",
     "lint": "pnpm --dir apps/web lint"
+  },
+  "devDependencies": {
+    "turbo": "^2.10.11"
   }
 }
